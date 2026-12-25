@@ -339,9 +339,12 @@ function nascondiTooltip() {
 }
 
 function etichettaParentela(id) {
-  if (id === stato.radice) return 'Persona centrale dell\u2019albero';
-  const etichetta = stato.parentela.get(id);
-  return etichetta ? etichetta.charAt(0).toUpperCase() + etichetta.slice(1) : '';
+  if (id === stato.radice) return '';
+  const e = stato.parentela.get(id);
+  if (!e) return '';
+  const radice = stato.modello.per.get(stato.radice);
+  const t = `${e} di ${radice.nome || nomeCompleto(radice)}`;
+  return t.charAt(0).toUpperCase() + t.slice(1);
 }
 
 // ---------- Scheda laterale ----------
