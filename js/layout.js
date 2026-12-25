@@ -1,11 +1,11 @@
 // Layout dell'albero: una scheda per persona, coppie affiancate, figli sotto.
 
-export const LARGHEZZA = 152;
-export const ALTEZZA = 96;
-export const GAP_COPPIA = 14;
-export const GAP_FRATELLI = 26;
-export const GAP_RADICI = 64;
-export const RIGA = 178;
+export const LARGHEZZA = 176;
+export const ALTEZZA = 104;
+export const GAP_COPPIA = 16;
+export const GAP_FRATELLI = 30;
+export const GAP_RADICI = 84;
+export const RIGA = 198;
 
 // Raggruppa i fratelli sotto la stessa coppia di genitori.
 function famiglie(modello) {

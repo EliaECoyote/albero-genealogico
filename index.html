@@ -5,6 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex">
   <link rel="icon" href="data:,">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Inter:wght@400;500;600&display=swap">
   <title>Albero genealogico</title>
   <link rel="stylesheet" href="stile.css">
 </head>
@@ -12,8 +15,10 @@
 
   <div id="porta">
     <div class="scatola">
+      <div class="ramo">✦</div>
       <h1>Albero genealogico</h1>
-      <p>Questo albero contiene dati personali della famiglia.
+      <div class="sottotitolo">Famiglie Camposilvan, Noaro e Asnicar</div>
+      <p class="descrizione">Questo albero contiene dati personali della famiglia.
          Per vederlo serve la parola d'ordine che la famiglia ha scelto.</p>
       <form id="modulo-porta">
         <input type="password" id="password" placeholder="Parola d'ordine" autocomplete="current-password">
@@ -31,11 +36,6 @@
       <input type="search" id="ricerca" placeholder="Cerca una persona…" autocomplete="off">
       <div id="risultati"></div>
     </div>
-    <div id="controlli">
-      <button id="piu" title="Ingrandisci">+</button>
-      <button id="meno" title="Riduci">−</button>
-      <button id="adatta" title="Adatta tutto allo schermo">⤢</button>
-    </div>
     <span id="aggiornato"></span>
   </header>
 
@@ -43,12 +43,19 @@
     <div id="tela"></div>
   </main>
 
+  <div id="controlli">
+    <button id="piu" title="Ingrandisci">+</button>
+    <button id="meno" title="Riduci">−</button>
+    <button id="adatta" title="Adatta tutto allo schermo">⤢</button>
+  </div>
+
   <div id="legenda">
     <div><span class="campioncino" style="background:var(--uomo)"></span> uomo</div>
     <div><span class="campioncino" style="background:var(--donna)"></span> donna</div>
-    <div><span class="campioncino" style="background:#fff;border:1.5px dashed #b8b1a4"></span> informazione da verificare</div>
+    <div><span class="campioncino" style="background:#fff;border:1.5px dashed #a5947a"></span> informazione da verificare</div>
     <div>† persona non più tra noi</div>
-    <div>Passa sopra una persona per i dettagli, clicca per la scheda completa.</div>
+    <div><svg width="34" height="10" style="vertical-align:middle"><path d="M 0 5 H 26" stroke="#c4ab7e" stroke-width="1.8" stroke-dasharray="5 4" fill="none"/><path d="M 26 1 L 33 5 L 26 9 z" fill="#c4ab7e"/></svg> figlio che sta accanto al coniuge, lontano dai genitori</div>
+    <div class="aiuto">Passa sopra una persona per i dettagli, clicca per la scheda completa.</div>
   </div>
 
   <aside id="pannello">

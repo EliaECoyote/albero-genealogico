@@ -89,6 +89,11 @@ function disegna() {
     width: larghezza, height: altezza,
     viewBox: `${bounds.x0} ${bounds.y0} ${larghezza} ${altezza}`,
   });
+  svg.append(creaSvg('defs', {},
+    creaSvg('marker', { id: 'punta', viewBox: '0 0 10 10', refX: 9, refY: 5, markerWidth: 6.5, markerHeight: 6.5, orient: 'auto' },
+      creaSvg('path', { d: 'M 0 0 L 10 5 L 0 10 z', classe: 'punta' })),
+    creaSvg('marker', { id: 'punta-sospeso', viewBox: '0 0 10 10', refX: 9, refY: 5, markerWidth: 6.5, markerHeight: 6.5, orient: 'auto' },
+      creaSvg('path', { d: 'M 0 0 L 10 5 L 0 10 z', classe: 'punta sospeso' }))));
   for (const c of collegamenti) svg.append(filo(c));
   tela.append(svg);
 
@@ -102,13 +107,15 @@ function filo(c) {
   if (c.tipo === 'coniuge') {
     return creaSvg('line', { x1: c.x1, y1: c.y1, x2: c.x2, y2: c.y2, classe: 'filo coniuge' });
   }
-  // Figli e sospesi: curva dal genitore al figlio.
+  // Figli e sospesi: curva verticale dal genitore al figlio.
   const mx = (c.x1 + c.x2) / 2;
   const my = (c.y1 + c.y2) / 2;
   const classe = c.tipo === 'sospeso' ? 'filo sospeso' : 'filo';
+  const punta = c.tipo === 'sospeso' ? 'url(#punta-sospeso)' : 'url(#punta)';
   return creaSvg('path', {
-    d: `M ${c.x1} ${c.y1} C ${c.x1} ${my}, ${c.x2} ${c.y2 < c.y1 ? c.y2 - 40 : my}, ${c.x2} ${c.y2}`,
+    d: `M ${c.x1} ${c.y1} C ${c.x1} ${my}, ${c.x2} ${my}, ${c.x2} ${c.y2}`,
     classe,
+    'marker-end': punta,
   });
 }
 
@@ -129,11 +136,17 @@ function schedaVisiva(p, pos) {
     style: `left:${pos.x}px;top:${pos.y}px;width:${LARGHEZZA}px;height:${ALTEZZA}px`,
   });
   el.append(
-    crea('div', { classe: 'nome', testo: s.nome }),
-    crea('div', { classe: 'anni', testo: dateBrevi(p) }),
+    crea('div', { classe: 'avatar', testo: iniziali(p) }),
+    crea('div', { classe: 'testo' },
+      crea('div', { classe: 'nome', testo: s.nome }),
+      crea('div', { classe: 'anni', testo: dateBrevi(p) })),
   );
   if (p.da_verificare) el.append(crea('div', { classe: 'punto', testo: '?', title: 'Informazione da verificare' }));
   return el;
+}
+
+function iniziali(p) {
+  return ((p.nome || '')[0] || (p.cognome || '')[0] || '·').toUpperCase();
 }
 
 // ---------- Interazioni ----------
