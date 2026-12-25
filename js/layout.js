@@ -100,14 +100,18 @@ export function calcolaLayout(modello, radiceId) {
     const wCoppia = larghezzaCoppia(f);
     const xCoppia = x0 + (w - wCoppia) / 2;
     const yCoppia = (maxGen - gen.get(f.genitori[0])) * RIGA;
-    f.genitori.forEach((g, i) => {
+    // Una persona con due famiglie si disegna una sola volta, nella sua famiglia principale.
+    const qui = f.genitori.filter(g => unitaDi.get(g) === f);
+    qui.forEach((g, i) => {
       posizioni.set(g, { x: xCoppia + i * (LARGHEZZA + GAP_COPPIA), y: yCoppia });
     });
-    if (f.genitori.length === 2) {
+    if (qui.length === 2) {
       const y = yCoppia + ALTEZZA / 2;
       collegamenti.push({ tipo: 'coniuge', x1: xCoppia + LARGHEZZA, y1: y, x2: xCoppia + LARGHEZZA + GAP_COPPIA, y2: y });
     }
-    const centroCoppia = xCoppia + wCoppia / 2;
+    const centroCoppia = qui.length
+      ? (posizioni.get(qui[0]).x + posizioni.get(qui[qui.length - 1]).x + LARGHEZZA) / 2
+      : xCoppia + wCoppia / 2;
     let x = x0 + (w - f.larghezzaFigli) / 2;
     for (const c of f.figli) {
       const u = unitaDi.get(c);
