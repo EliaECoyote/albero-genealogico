@@ -1,12 +1,11 @@
 // Pagina principale: blocco password, disegno dell'albero, interazioni.
 
 import { sel, crea, creaSvg, decifraTesto } from './comune.js';
-import { creaModello, scheda, nomeCompleto, parentela, cerca } from './modello.js';
+import { creaModello, scheda, nomeCompleto, cerca } from './modello.js';
 import { calcolaLayout, LARGHEZZA, ALTEZZA } from './layout.js';
 
 const stato = {
   modello: null,
-  parentela: null,
   layout: null,
   radice: null,
   vista: { k: 1, x: 0, y: 0 },
@@ -64,7 +63,6 @@ function apri(testoJson, bundle) {
 
   stato.modello = creaModello(dati);
   stato.radice = dati.radice;
-  stato.parentela = parentela(stato.modello, dati.radice);
   stato.layout = calcolaLayout(stato.modello, dati.radice);
 
   sel('#titolo').textContent = dati.titolo || 'Albero genealogico';
@@ -310,7 +308,6 @@ function mostraTooltip(id, evento) {
   el.innerHTML = '';
   const righe = [
     crea('div', { classe: 'tt-nome', testo: s.nome }),
-    crea('div', { classe: 'tt-parentela', testo: etichettaParentela(id) }),
     s.vita ? crea('div', { classe: 'tt-vita', testo: s.vita }) : null,
   ];
   for (const nota of s.note.slice(0, 2)) righe.push(crea('div', { classe: 'tt-nota', testo: nota }));
@@ -338,15 +335,6 @@ function nascondiTooltip() {
   evidenzia(stato.selezione);
 }
 
-function etichettaParentela(id) {
-  if (id === stato.radice) return '';
-  const e = stato.parentela.get(id);
-  if (!e) return '';
-  const radice = stato.modello.per.get(stato.radice);
-  const t = `${e} di ${radice.nome || nomeCompleto(radice)}`;
-  return t.charAt(0).toUpperCase() + t.slice(1);
-}
-
 // ---------- Scheda laterale ----------
 
 function apriScheda(id) {
@@ -357,8 +345,6 @@ function apriScheda(id) {
   const corpo = sel('#corpo-scheda');
   corpo.innerHTML = '';
   corpo.append(crea('h2', { testo: s.nome }));
-  const chip = etichettaParentela(id);
-  if (chip) corpo.append(crea('div', { classe: 'chip', testo: chip }));
   if (s.vita) corpo.append(crea('p', { classe: 'vita', testo: s.vita }));
   for (const nota of s.note) corpo.append(crea('p', { classe: 'nota', testo: nota }));
   for (const v of s.verifiche) corpo.append(crea('p', { classe: 'verifica', testo: `Da verificare: ${v}` }));
@@ -416,7 +402,7 @@ function mostraRisultati(testo) {
       onclick: () => { vai(p.id); sel('#ricerca').value = ''; scatola.innerHTML = ''; },
     },
       crea('span', { classe: 'ris-nome', testo: s.nome }),
-      crea('span', { classe: 'ris-info', testo: `${dateBrevi(p)}${etichettaParentela(p.id) ? ' · ' + etichettaParentela(p.id) : ''}` }),
+      crea('span', { classe: 'ris-info', testo: dateBrevi(p) }),
     ));
   }
 }

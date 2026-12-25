@@ -372,13 +372,6 @@ svg.fili path.punta.sospeso { fill: #c4ab7e; }
 }
 #tooltip.visibile { opacity: 1; transform: none; }
 .tt-nome { font-weight: 600; font-size: 14.5px; }
-.tt-parentela {
-  color: #e4c583;
-  font-size: 11px;
-  text-transform: uppercase;
-  letter-spacing: 0.1em;
-  margin-top: 3px;
-}
 .tt-vita { margin-top: 7px; }
 .tt-nota { margin-top: 6px; font-style: italic; color: #c9c1b2; }
 .tt-altro { margin-top: 7px; font-size: 11px; color: #968d7e; }
@@ -432,18 +425,6 @@ svg.fili path.punta.sospeso { fill: #c4ab7e; }
   margin: 0 0 10px;
   font-size: 23px;
   line-height: 1.2;
-}
-#corpo-scheda .chip {
-  display: inline-block;
-  background: #f3ead5;
-  color: #7c611f;
-  font-size: 11.5px;
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
-  border-radius: 99px;
-  padding: 4px 12px;
-  margin-bottom: 12px;
 }
 #corpo-scheda .vita { margin: 4px 0 2px; font-size: 14px; color: #4a4437; }
 #corpo-scheda .nota {
