@@ -308,13 +308,14 @@ function mostraTooltip(id, evento) {
   const s = scheda(p);
   const el = sel('#tooltip');
   el.innerHTML = '';
-  el.append(
+  const righe = [
     crea('div', { classe: 'tt-nome', testo: s.nome }),
     crea('div', { classe: 'tt-parentela', testo: etichettaParentela(id) }),
     s.vita ? crea('div', { classe: 'tt-vita', testo: s.vita }) : null,
-  );
-  for (const nota of s.note.slice(0, 2)) el.append(crea('div', { classe: 'tt-nota', testo: nota }));
-  if (s.note.length > 2 || s.verifiche.length) el.append(crea('div', { classe: 'tt-altro', testo: 'Clicca per i dettagli' }));
+  ];
+  for (const nota of s.note.slice(0, 2)) righe.push(crea('div', { classe: 'tt-nota', testo: nota }));
+  if (s.note.length > 2 || s.verifiche.length) righe.push(crea('div', { classe: 'tt-altro', testo: 'Clicca per i dettagli' }));
+  el.append(...righe.filter(Boolean));
   el.classList.add('visibile');
   posizionaTooltip(evento);
   evidenzia(id);
