@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="it">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <link rel="icon" href="data:,">
+  <title>Albero genealogico</title>
+  <link rel="stylesheet" href="stile.css">
+</head>
+<body>
+
+  <div id="porta">
+    <div class="scatola">
+      <h1>Albero genealogico</h1>
+      <p>Questo albero contiene dati personali della famiglia.
+         Per vederlo serve la parola d'ordine che la famiglia ha scelto.</p>
+      <form id="modulo-porta">
+        <input type="password" id="password" placeholder="Parola d'ordine" autocomplete="current-password">
+        <label><input type="checkbox" id="ricordami"> Ricordami su questo dispositivo</label>
+        <button type="submit" id="bottone-porta">Apri l'albero</button>
+        <p id="errore-porta"></p>
+      </form>
+    </div>
+  </div>
+
+  <header id="testata">
+    <h1 id="titolo">Albero genealogico</h1>
+    <span id="sottotitolo"></span>
+    <div id="cerca-box">
+      <input type="search" id="ricerca" placeholder="Cerca una persona…" autocomplete="off">
+      <div id="risultati"></div>
+    </div>
+    <div id="controlli">
+      <button id="piu" title="Ingrandisci">+</button>
+      <button id="meno" title="Riduci">−</button>
+      <button id="adatta" title="Adatta tutto allo schermo">⤢</button>
+    </div>
+    <span id="aggiornato"></span>
+  </header>
+
+  <main id="campo">
+    <div id="tela"></div>
+  </main>
+
+  <div id="legenda">
+    <div><span class="campioncino" style="background:var(--uomo)"></span> uomo</div>
+    <div><span class="campioncino" style="background:var(--donna)"></span> donna</div>
+    <div><span class="campioncino" style="background:#fff;border:1.5px dashed #b8b1a4"></span> informazione da verificare</div>
+    <div>† persona non più tra noi</div>
+    <div>Passa sopra una persona per i dettagli, clicca per la scheda completa.</div>
+  </div>
+
+  <aside id="pannello">
+    <header>
+      <strong>Scheda</strong>
+      <button id="chiudi-scheda" title="Chiudi">✕</button>
+    </header>
+    <div id="corpo-scheda"></div>
+  </aside>
+
+  <div id="tooltip"></div>
+
+  <script type="module" src="js/pagina.js"></script>
+</body>
+</html>
