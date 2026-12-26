@@ -5,14 +5,25 @@ Il sito è statico: lo si può pubblicare su GitHub Pages senza server.
 
 ## Come funziona
 
-La pagina mostra tutte le persone note, disposte per generazione.
-Passando sopra una persona appare un riepilogo con la parentela
-("zia", "bisnonno" e così via) rispetto alla persona al centro dell'albero.
-Con un clic si apre la scheda completa: date, note di famiglia e legami.
-La casella "Cerca una persona" porta direttamente alla scheda.
+La pagina si apre sulla vista famiglia: il mondo di una persona, con i
+suoi antenati sopra (fino ai trisnonni), i fratelli accanto, i figli e
+i nipoti sotto. Ogni scheda resta leggibile anche in un albero di
+centotrenta persone.
 
-Le schede si spostano con il mouse (o con un dito) e si ingrandiscono
-con la rotella, con i due tasti + e − o con un pizzico sullo schermo.
+Per muoversi:
+
+- doppio clic su una persona (o il pulsante "Rendi centrale" nella
+  scheda): la vista si sposta su di lui con una dissolvenza;
+- frecce ↑ ↓ ← →: rispettivamente genitori, figli, fratelli;
+- rotella o pizzico: ingrandimento; trascinamento: spostamento;
+- la minimappa in basso a destra mostra tutto l'albero e la posizione
+  dello schermo; un clic porta dove si vuole;
+- "Vista completa" nell'intestazione mostra l'albero intero;
+- la casella "Cerca una persona" porta alla famiglia di chi si cerca.
+
+Passando sopra una persona il suo riepilogo appare accanto e i fili che
+lo legano ai genitori e ai figli si accendono. Con un clic si apre la
+scheda completa: date, note di famiglia e legami cliccabili.
 
 ## Riservatezza
 
