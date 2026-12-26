@@ -1,7 +1,7 @@
 // Layout dell'albero: una scheda per persona, coppie affiancate, figli sotto.
 
-export const LARGHEZZA = 176;
-export const ALTEZZA = 104;
+export const LARGHEZZA = 152;
+export const ALTEZZA = 92;
 export const GAP_COPPIA = 16;
 export const GAP_FRATELLI = 30;
 export const GAP_RADICI = 84;
@@ -398,4 +398,95 @@ export function layoutVista(modello, focusId) {
   for (const g of [-3, -2, -1, 0, 1, 2, 3]) if (perRiga.has(g)) righe.push({ gen: g, y: yDi(g) });
 
   return { posizioni, collegamenti, bounds, gen, righe };
+}
+
+
+// Layout "poster": le generazioni formano la chioma di un albero.
+// La generazione piu giovane sta in cima (le gemme), il capostitite in basso
+// accanto al tronce. Ogni riga e' giustificata sulla larghezza della chioma
+// a quella altezza, cosi le persone disegnano la sagoma dell'albero.
+export const PASSO = 112;
+
+export function layoutPoster(modello, radiceId) {
+  const base = calcolaLayout(modello, radiceId);
+  const per = modello.per;
+  const maxGen = Math.max(...base.gen.values());
+
+  // persone per generazione, nell'ordine del layout precedente
+  // (che tiene le famiglie vicine fra loro)
+  const righe = new Map();
+  for (const [id, p] of base.posizioni) {
+    const g = base.gen.get(id) ?? 0;
+    if (!righe.has(g)) righe.set(g, []);
+    righe.get(g).push({ id, x: p.x });
+  }
+  for (const lista of righe.values()) lista.sort((a, b) => a.x - b.x);
+
+  const raggruppaCoppie = ids => {
+    const unita = [], presi = new Set();
+    for (const { id } of ids) {
+      if (presi.has(id)) continue;
+      const coniuge = per.get(id).coniuge;
+      const presente = ids.some(q => q.id === coniuge);
+      if (coniuge && presente && !presi.has(coniuge)) {
+        const coppia = ids.find(q => q.id === coniuge);
+        unita.push([{ id }, coppia].sort((a, b) => a.x - b.x).map(q => q.id));
+        presi.add(id); presi.add(coniuge);
+      } else { unita.push([id]); presi.add(id); }
+    }
+    return unita;
+  };
+
+  // larghezza della riga: il contenuto piu un respiro fisso.
+  // Le righe con poche persone (il tronce) restano strette, quelle con molte
+  // (la chioma) si allargano: la forma dell'albero nasce dai dati.
+  const larghezzaChioma = g => {
+    const lista = righe.get(g) || [];
+    const unita = raggruppaCoppie(lista);
+    const naturale = unita.reduce((s, u) => s + u.length * LARGHEZZA, 0) + (unita.length - 1) * 20;
+    return { larghezza: naturale + 560, unita };
+  };
+
+  const posizioni = new Map();
+  for (const [g] of [...righe.entries()].sort((a, b) => b[0] - a[0])) {
+    const { larghezza, unita } = larghezzaChioma(g);
+    const occupato = unita.reduce((s, u) => s + u.length * LARGHEZZA, 0);
+    const passo = Math.max(16, (larghezza - occupato) / (unita.length + 1));
+    let x = -larghezza / 2 + passo;
+    const y = g * PASSO;
+    for (const u of unita) {
+      for (const id of u) { posizioni.set(id, { x, y }); x += LARGHEZZA; }
+      x += passo;
+    }
+  }
+
+  // collegamenti: genitori sotto, figli sopra; coniugi accanto
+  const collegamenti = [];
+  const coniugiVisti = new Set();
+  for (const [id, p] of posizioni) {
+    const persona = per.get(id);
+    const qui = posizioni.get(id);
+    if (persona.coniuge && posizioni.has(persona.coniuge)) {
+      const chiave = [id, persona.coniuge].sort().join('+');
+      if (!coniugiVisti.has(chiave)) {
+        coniugiVisti.add(chiave);
+        const q = posizioni.get(persona.coniuge);
+        const [sx, dx] = qui.x < q.x ? [qui, q] : [q, qui];
+        collegamenti.push({ tipo: 'coniuge', x1: sx.x + LARGHEZZA, y1: qui.y + ALTEZZA / 2, x2: dx.x, y2: qui.y + ALTEZZA / 2 });
+      }
+    }
+    for (const k of ['padre', 'madre']) {
+      const genitore = persona[k];
+      if (!genitore || !posizioni.has(genitore)) continue;
+      const gp = posizioni.get(genitore);
+      collegamenti.push({ tipo: 'figlio', x1: gp.x + LARGHEZZA / 2, y1: gp.y + ALTEZZA, x2: qui.x + LARGHEZZA / 2, y2: qui.y });
+    }
+  }
+
+  const bounds = { x0: Infinity, y0: Infinity, x1: -Infinity, y1: -Infinity };
+  for (const { x, y } of posizioni.values()) {
+    bounds.x0 = Math.min(bounds.x0, x); bounds.y0 = Math.min(bounds.y0, y);
+    bounds.x1 = Math.max(bounds.x1, x + LARGHEZZA); bounds.y1 = Math.max(bounds.y1, y + ALTEZZA);
+  }
+  return { posizioni, collegamenti, bounds, gen: base.gen };
 }

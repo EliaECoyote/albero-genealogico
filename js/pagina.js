@@ -2,7 +2,7 @@
 
 import { sel, crea, creaSvg, decifraTesto } from './comune.js';
 import { creaModello, scheda, nomeCompleto, cerca } from './modello.js';
-import { calcolaLayout, LARGHEZZA, ALTEZZA } from './layout.js';
+import { layoutPoster, LARGHEZZA, ALTEZZA } from './layout.js';
 import { disegnaScenario } from './scenario.js';
 
 const stato = {
@@ -63,7 +63,7 @@ function apri(testoJson) {
   document.body.classList.add('sbloccato');
 
   stato.modello = creaModello(dati);
-  stato.layout = calcolaLayout(stato.modello, dati.radice);
+  stato.layout = layoutPoster(stato.modello, dati.radice);
   stato.radice = dati.radice;
 
   sel('#titolo').textContent = dati.titolo || 'Albero genealogico';
@@ -74,6 +74,8 @@ function apri(testoJson) {
   collegaInterazioni();
   disegna();
   inquadra(false);
+  // Vista di benvenuto: la parte centrale dell'albero, leggibile.
+  vola({ k: 0.3, x: sel('#campo').getBoundingClientRect().width / 2, y: sel('#campo').getBoundingClientRect().height * 0.42 - 560 * 0.3 }, 900);
 }
 
 // ---------- Disegno ----------
