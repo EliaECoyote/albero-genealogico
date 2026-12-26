@@ -251,7 +251,7 @@ export function layoutVista(modello, focusId) {
   }
 
   const GAP = 24;
-  const yDi = g => (3 - g) * RIGA;
+  const yDi = g => (g + 3) * RIGA; // gen -3 in alto, il focus al centro, i discendenti sotto
   const posizioni = new Map();
   const centroDi = new Map(); // id -> centro x
 
