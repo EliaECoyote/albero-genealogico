@@ -32,6 +32,8 @@
   <header id="testata">
     <h1 id="titolo">Albero genealogico</h1>
     <span id="sottotitolo"></span>
+    <button id="modo" title="Cambia vista">Vista completa</button>
+    <span id="focus-nome"></span>
     <div id="cerca-box">
       <input type="search" id="ricerca" placeholder="Cerca una persona…" autocomplete="off">
       <div id="risultati"></div>
@@ -55,8 +57,11 @@
     <div><span class="campioncino" style="background:#fff;border:1.5px dashed #a5947a"></span> informazione da verificare</div>
     <div>† persona non più tra noi</div>
     <div><svg width="34" height="10" style="vertical-align:middle"><path d="M 0 5 H 26" stroke="#c4ab7e" stroke-width="1.8" stroke-dasharray="5 4" fill="none"/><path d="M 26 1 L 33 5 L 26 9 z" fill="#c4ab7e"/></svg> figlio che sta accanto al coniuge, lontano dai genitori</div>
-    <div class="aiuto">Passa sopra una persona per i dettagli, clicca per la scheda completa.</div>
+    <div class="aiuto">Doppio clic su una persona per centrare la sua famiglia. Frecce ↑ ↓ ← → per muoverti.</div>
   </div>
+
+  <canvas id="minimappa" width="440" height="300"></canvas>
+  <div id="suggerimento">Doppio clic su una persona per esplorare la sua famiglia · rotella per lo zoom · frecce per muoverti</div>
 
   <aside id="pannello">
     <header>

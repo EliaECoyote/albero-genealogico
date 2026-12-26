@@ -181,3 +181,222 @@ export function calcolaLayout(modello, radiceId) {
 
   return { posizioni, collegamenti, bounds, gen };
 }
+
+// Vista locale: il mondo di una persona (antenati, fratelli, discendenti).
+export function layoutVista(modello, focusId) {
+  const per = modello.per;
+  const figliDi = modello.figliDi;
+  const dentro = new Set([focusId]);
+
+  const coGenitori = (a, b) => (figliDi.get(a) || []).some(f => (figliDi.get(b) || []).includes(f));
+
+  // Antenati: tre generazioni, con coppie complete.
+  let livello = [focusId];
+  for (let n = 1; n <= 3; n++) {
+    const nuovi = [];
+    for (const id of livello) {
+      const p = per.get(id);
+      for (const g of [p.padre, p.madre]) if (g && !dentro.has(g)) { dentro.add(g); nuovi.push(g); }
+    }
+    for (const id of nuovi) {
+      const c = per.get(id).coniuge;
+      if (c && !dentro.has(c) && coGenitori(id, c)) dentro.add(c);
+    }
+    livello = nuovi;
+  }
+
+  // Discendenti: due generazioni. Troppi nipoti: si fermano ai figli.
+  livello = [focusId];
+  for (let n = 1; n <= 2; n++) {
+    const nuovi = [];
+    for (const id of livello) for (const f of figliDi.get(id) || []) if (!dentro.has(f)) { dentro.add(f); nuovi.push(f); }
+    if (n === 1) for (const id of nuovi) { const c = per.get(id).coniuge; if (c && !dentro.has(c)) dentro.add(c); }
+    if (n === 2 && nuovi.length > 14) { for (const id of nuovi) dentro.delete(id); break; }
+    livello = nuovi;
+  }
+
+  // Fratelli del focus e suo coniuge.
+  const foc = per.get(focusId);
+  for (const g of [foc.padre, foc.madre]) {
+    if (!g) continue;
+    for (const f of figliDi.get(g) || []) if (f !== focusId) dentro.add(f);
+  }
+  if (foc.coniuge) dentro.add(foc.coniuge);
+
+  // Generazione relativa: il focus è la riga 0.
+  const gen = new Map([[focusId, 0]]);
+  const coda = [focusId];
+  while (coda.length) {
+    const id = coda.shift();
+    const g = gen.get(id);
+    const p = per.get(id);
+    const visita = (nid, dg) => {
+      if (nid && dentro.has(nid) && !gen.has(nid)) { gen.set(nid, g + dg); coda.push(nid); }
+    };
+    visita(p.padre, -1); visita(p.madre, -1); visita(p.coniuge, 0);
+    for (const k of ['padre', 'madre']) {
+      if (!p[k]) continue;
+      for (const f of figliDi.get(p[k]) || []) visita(f, 0);
+    }
+    for (const f of figliDi.get(id) || []) visita(f, 1);
+  }
+
+  const perRiga = new Map();
+  for (const id of dentro) {
+    let g = gen.get(id);
+    if (g == null) g = 0;
+    g = Math.max(-3, Math.min(3, g));
+    if (!perRiga.has(g)) perRiga.set(g, []);
+    perRiga.get(g).push(id);
+  }
+
+  const GAP = 24;
+  const yDi = g => (3 - g) * RIGA;
+  const posizioni = new Map();
+  const centroDi = new Map(); // id -> centro x
+
+  const raggruppaCoppie = lista => {
+    const unita = [], presi = new Set();
+    for (const id of lista) {
+      if (presi.has(id)) continue;
+      const p = per.get(id);
+      if (p.coniuge && lista.includes(p.coniuge) && !presi.has(p.coniuge)) {
+        unita.push([id, p.coniuge]); presi.add(id); presi.add(p.coniuge);
+      } else { unita.push([id]); presi.add(id); }
+    }
+    return unita;
+  };
+  const annoUnita = u => {
+    const anno = modello.annoDi(per.get(u[0]));
+    return anno == null ? 99999 : anno;
+  };
+  const disponiRiga = (g, unita, centratura) => {
+    let x = 0;
+    const piazzate = [];
+    for (const u of unita) {
+      const w = u.length * LARGHEZZA + (u.length - 1) * GAP_COPPIA;
+      piazzate.push({ u, x, w });
+      u.forEach((id, i) => { posizioni.set(id, { x: x + i * (LARGHEZZA + GAP_COPPIA), y: yDi(g) }); centroDi.set(id, x + i * (LARGHEZZA + GAP_COPPIA) + LARGHEZZA / 2); });
+      x += w + GAP;
+    }
+    if (centratura != null) {
+      const sposta = centratura - centraturaAttuale(piazzate, u => u);
+      for (const { u } of piazzate) u.forEach(id => {
+        const q = posizioni.get(id); q.x += sposta; centroDi.set(id, q.x + LARGHEZZA / 2);
+      });
+    }
+    return piazzate;
+  };
+  const centraturaAttuale = piazzate => {
+    let s = 0, n = 0;
+    for (const { u } of piazzate) for (const id of u) { s += centroDi.get(id); n++; }
+    return n ? s / n : 0;
+  };
+
+  // Riga 0: fratelli e focus, centrati sulla persona focus.
+  const riga0 = perRiga.get(0) || [focusId];
+  const unita0 = raggruppaCoppie(riga0);
+  unita0.sort((a, b) => annoUnita(a) - annoUnita(b));
+  let x0 = 0;
+  const posizioneUnita = [];
+  for (const u of unita0) {
+    const w = u.length * LARGHEZZA + (u.length - 1) * GAP_COPPIA;
+    posizioneUnita.push({ u, x: x0, w });
+    u.forEach((id, i) => { posizioni.set(id, { x: x0 + i * (LARGHEZZA + GAP_COPPIA), y: yDi(0) }); centroDi.set(id, x0 + i * (LARGHEZZA + GAP_COPPIA) + LARGHEZZA / 2); });
+    x0 += w + GAP;
+  }
+  const unitaFocus = posizioneUnita.find(q => q.u.includes(focusId));
+  const offsetFocus = unitaFocus.u.indexOf(focusId) * (LARGHEZZA + GAP_COPPIA);
+  const sposta0 = -(unitaFocus.x + offsetFocus + LARGHEZZA / 2);
+  for (const { u } of posizioneUnita) u.forEach(id => {
+    const q = posizioni.get(id); q.x += sposta0; centroDi.set(id, q.x + LARGHEZZA / 2);
+  });
+
+  // Righe verso l'alto: ogni unità sotto il centro dei suoi figli già disposti.
+  const anchorDi = new Map();
+  const calcolaAncore = (riga, direzione) => {
+    for (const id of riga) {
+      const p = per.get(id);
+      let bersagli = [];
+      if (direzione === 'su') {
+        for (const k of ['padre', 'madre']) if (p[k] && centroDi.has(p[k])) bersagli.push(centroDi.get(p[k]));
+      } else {
+        for (const f of figliDi.get(id) || []) if (centroDi.has(f)) bersagli.push(centroDi.get(f));
+      }
+      anchorDi.set(id, bersagli.length ? bersagli.reduce((s, v) => s + v, 0) / bersagli.length : null);
+    }
+  };
+  for (const g of [-1, -2, -3]) {
+    const riga = perRiga.get(g) || [];
+    calcolaAncore(riga, 'giu');
+    const unita = raggruppaCoppie(riga);
+    unita.sort((a, b) => (anchorDi.get(a[0]) ?? annoUnita(a) * 4) - (anchorDi.get(b[0]) ?? annoUnita(b) * 4));
+    disponiRiga(g, unita);
+    // centra la riga sul centro delle ancore note
+    const note = riga.map(id => anchorDi.get(id)).filter(v => v != null);
+    if (note.length) {
+      const media = note.reduce((s, v) => s + v, 0) / note.length;
+      let s = 0, n = 0;
+      for (const id of riga) { s += centroDi.get(id); n++; }
+      const sposta = media - s / n;
+      for (const id of riga) { const q = posizioni.get(id); q.x += sposta; centroDi.set(id, q.x + LARGHEZZA / 2); }
+    }
+  }
+  // Righe verso il basso: ogni unità sopra il centro dei suoi genitori.
+  for (const g of [1, 2]) {
+    const riga = perRiga.get(g) || [];
+    if (!riga.length) continue;
+    calcolaAncore(riga, 'su');
+    const unita = raggruppaCoppie(riga);
+    unita.sort((a, b) => (anchorDi.get(a[0]) ?? annoUnita(a) * 4) - (anchorDi.get(b[0]) ?? annoUnita(b) * 4));
+    disponiRiga(g, unita);
+    const note = riga.map(id => anchorDi.get(id)).filter(v => v != null);
+    if (note.length) {
+      const media = note.reduce((s, v) => s + v, 0) / note.length;
+      let s = 0, n = 0;
+      for (const id of riga) { s += centroDi.get(id); n++; }
+      const sposta = media - s / n;
+      for (const id of riga) { const q = posizioni.get(id); q.x += sposta; centroDi.set(id, q.x + LARGHEZZA / 2); }
+    }
+  }
+
+  // Collegamenti.
+  const collegamenti = [];
+  const coniugiVisti = new Set();
+  for (const id of dentro) {
+    const p = per.get(id), pc = posizioni.get(id);
+    if (!pc) continue;
+    if (p.coniuge && dentro.has(p.coniuge)) {
+      const chiave = [id, p.coniuge].sort().join('+');
+      if (!coniugiVisti.has(chiave)) {
+        coniugiVisti.add(chiave);
+        const q = posizioni.get(p.coniuge);
+        const [sx, dx] = pc.x < q.x ? [pc, q] : [q, pc];
+        collegamenti.push({ tipo: 'coniuge', x1: sx.x + LARGHEZZA, y1: pc.y + ALTEZZA / 2, x2: dx.x, y2: pc.y + ALTEZZA / 2 });
+      }
+    }
+    for (const k of ['padre', 'madre']) {
+      const g = p[k];
+      if (!g || !dentro.has(g)) continue;
+      const gp = posizioni.get(g);
+      if (!gp) continue;
+      const altro = k === 'padre' ? p.madre : p.padre;
+      let x1 = gp.x + LARGHEZZA / 2;
+      if (altro && dentro.has(altro) && posizioni.has(altro)) {
+        const ap = posizioni.get(altro);
+        x1 = (Math.min(gp.x, ap.x) + Math.max(gp.x, ap.x) + LARGHEZZA) / 2;
+      }
+      collegamenti.push({ tipo: 'figlio', x1, y1: gp.y + ALTEZZA, x2: pc.x + LARGHEZZA / 2, y2: pc.y });
+    }
+  }
+
+  const bounds = { x0: Infinity, y0: Infinity, x1: -Infinity, y1: -Infinity };
+  for (const { x, y } of posizioni.values()) {
+    bounds.x0 = Math.min(bounds.x0, x); bounds.y0 = Math.min(bounds.y0, y);
+    bounds.x1 = Math.max(bounds.x1, x + LARGHEZZA); bounds.y1 = Math.max(bounds.y1, y + ALTEZZA);
+  }
+  const righe = [];
+  for (const g of [-3, -2, -1, 0, 1, 2, 3]) if (perRiga.has(g)) righe.push({ gen: g, y: yDi(g) });
+
+  return { posizioni, collegamenti, bounds, gen, righe };
+}
