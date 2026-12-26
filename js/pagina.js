@@ -74,11 +74,11 @@ function apri(testoJson) {
   inquadra(false);
   // Vista di benvenuto: tutto il grafico, nitido.
   const rett = sel('#campo').getBoundingClientRect();
-  const k2 = Math.min(0.55, (rett.height - 60) / (stato.layout.bounds.y1 - stato.layout.bounds.y0));
+  const k2 = Math.min(0.55, (rett.height - 130) / (stato.layout.bounds.y1 - stato.layout.bounds.y0));
   vola({
     k: k2,
     x: rett.width / 2 - (stato.layout.bounds.x0 + (stato.layout.bounds.x1 - stato.layout.bounds.x0) / 2) * k2,
-    y: rett.height / 2 - (stato.layout.bounds.y0 + (stato.layout.bounds.y1 - stato.layout.bounds.y0) / 2) * k2,
+    y: 70 + (rett.height - 130 - (stato.layout.bounds.y1 - stato.layout.bounds.y0) * k2) / 2 - stato.layout.bounds.y0 * k2,
   }, 900);
 }
 
@@ -93,8 +93,10 @@ function disegna() {
 
   const svg = creaSvg('svg', {
     classe: 'fili',
+    x: bounds.x0, y: bounds.y0,
     width: bounds.x1 - bounds.x0, height: bounds.y1 - bounds.y0,
     viewBox: `${bounds.x0} ${bounds.y0} ${bounds.x1 - bounds.x0} ${bounds.y1 - bounds.y0}`,
+    style: `left:${bounds.x0}px;top:${bounds.y0}px`,
   });
 
   svg.append(creaSvg('defs', {},

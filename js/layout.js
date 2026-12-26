@@ -443,8 +443,8 @@ export function layoutPoster(modello, radiceId) {
   const larghezzaChioma = g => {
     const lista = righe.get(g) || [];
     const unita = raggruppaCoppie(lista);
-    const naturale = unita.reduce((s, u) => s + u.length * LARGHEZZA, 0) + (unita.length - 1) * 20;
-    return { larghezza: naturale + 560, unita };
+    const naturale = unita.reduce((s, u) => s + u.length * LARGHEZZA, 0) + (unita.length - 1) * 24;
+    return { larghezza: naturale + 240, unita };
   };
 
   const posizioni = new Map();
