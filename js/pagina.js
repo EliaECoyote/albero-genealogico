@@ -1,17 +1,14 @@
-// Pagina principale: blocco password, viste dell'albero, interazioni.
+// Pagina principale: blocco password, albero-scena, interazioni.
 
 import { sel, crea, creaSvg, decifraTesto } from './comune.js';
 import { creaModello, scheda, nomeCompleto, cerca } from './modello.js';
-import { calcolaLayout, layoutVista, LARGHEZZA, ALTEZZA } from './layout.js';
+import { calcolaLayout, LARGHEZZA, ALTEZZA } from './layout.js';
+import { disegnaScenario } from './scenario.js';
 
 const stato = {
   modello: null,
-  completa: null,   // layout dell'albero intero (per la minimappa e la vista completa)
-  layout: null,     // layout in uso
-  righe: null,
-  modo: 'famiglia', // 'famiglia' | 'completa'
-  focus: null,
-  radice: null,
+  layout: null,
+  scenario: null,
   vista: { k: 1, x: 0, y: 0 },
   selezione: null,
   bordi: new Map(),
@@ -21,20 +18,20 @@ const stato = {
 avvia();
 
 async function avvia() {
-  const porta = sel('#porta');
   let bundle;
   try {
     const risposta = await fetch('dati/albero.enc', { cache: 'no-store' });
     if (!risposta.ok) throw new Error(risposta.status);
     bundle = (await risposta.text()).trim();
   } catch {
-    mostraErrorePorta('I dati non sono ancora pubblicati. Torna più tardi.');
+    sel('#porta').classList.remove('nascosto');
+    sel('#errore-porta').textContent = 'I dati non sono ancora pubblicati. Torna più tardi.';
     return;
   }
 
   const salvata = localStorage.getItem('albero-pass');
   if (salvata) {
-    try { apri(await decifraTesto(bundle, salvata), bundle); return; } catch { localStorage.removeItem('albero-pass'); }
+    try { apri(await decifraTesto(bundle, salvata)); return; } catch (e) { console.error('apri (salvata) fallito:', e); localStorage.removeItem('albero-pass'); }
   }
 
   sel('#modulo-porta').addEventListener('submit', async evento => {
@@ -46,30 +43,28 @@ async function avvia() {
     try {
       const testo = await decifraTesto(bundle, password);
       if (sel('#ricordami').checked) localStorage.setItem('albero-pass', password);
-      apri(testo, bundle);
-    } catch {
+      apri(testo);
+    } catch (e) {
+      console.error('apri fallito:', e);
       sel('#errore-porta').textContent = 'Password sbagliata. Riprova.';
       sel('#bottone-porta').disabled = false;
     }
   });
 }
 
-function mostraErrorePorta(testo) {
-  sel('#porta').classList.remove('nascosto');
-  sel('#errore-porta').textContent = testo;
-}
-
-function apri(testoJson, bundle) {
+function apri(testoJson) {
   let dati;
-  try { dati = JSON.parse(testoJson); } catch { mostraErrorePorta('I dati decifrati non sono validi.'); return; }
+  try { dati = JSON.parse(testoJson); } catch {
+    sel('#errore-porta').textContent = 'I dati decifrati non sono validi.';
+    return;
+  }
 
   sel('#porta').classList.add('nascosto');
   document.body.classList.add('sbloccato');
 
   stato.modello = creaModello(dati);
+  stato.layout = calcolaLayout(stato.modello, dati.radice);
   stato.radice = dati.radice;
-  stato.completa = calcolaLayout(stato.modello, dati.radice);
-  stato.focus = dati.radice;
 
   sel('#titolo').textContent = dati.titolo || 'Albero genealogico';
   sel('#sottotitolo').textContent = dati.sottotitolo || '';
@@ -77,86 +72,57 @@ function apri(testoJson, bundle) {
   if (dati.aggiornato) sel('#aggiornato').textContent = `Aggiornato al ${dati.aggiornato}`;
 
   collegaInterazioni();
-  ridisegna(false);
+  disegna();
+  inquadra(false);
 }
 
 // ---------- Disegno ----------
-
-function ridisegna(conDissolvenza = true) {
-  const fai = () => {
-    stato.layout = stato.modo === 'famiglia'
-      ? layoutVista(stato.modello, stato.focus)
-      : stato.completa;
-    stato.righe = stato.modo === 'famiglia' ? stato.layout.righe : null;
-    disegna();
-    inquadra();
-    disegnaMinimappa();
-    sel('#focus-nome').textContent = stato.modo === 'famiglia'
-      ? 'Famiglia di ' + nomeCompleto(stato.modello.per.get(stato.focus))
-      : 'Albero completo';
-    sel('#modo').textContent = stato.modo === 'famiglia' ? 'Vista completa' : 'Vista famiglia';
-    sel('#modo').classList.toggle('attivo', stato.modo === 'completa');
-  };
-  const tela = sel('#tela');
-  if (!conDissolvenza) { fai(); return; }
-  tela.style.opacity = '0';
-  setTimeout(() => { fai(); tela.style.opacity = '1'; }, 170);
-}
 
 function disegna() {
   const { posizioni, collegamenti, bounds } = stato.layout;
   const tela = sel('#tela');
   tela.innerHTML = '';
 
-  const larghezza = bounds.x1 - bounds.x0;
-  const altezza = bounds.y1 - bounds.y0;
+  stato.scenario = disegnaScenario(stato.modello, stato.layout, stato.radice);
+  const sc = stato.scenario.bounds;
+  const vista = {
+    x0: Math.min(bounds.x0, sc.x0), y0: Math.min(bounds.y0, sc.y0),
+    x1: Math.max(bounds.x1, sc.x1), y1: Math.max(bounds.y1, sc.y1),
+  };
+  stato.vistaBounds = vista;
+
   const svg = creaSvg('svg', {
     classe: 'fili',
-    width: larghezza, height: altezza,
-    viewBox: `${bounds.x0} ${bounds.y0} ${larghezza} ${altezza}`,
+    width: vista.x1 - vista.x0, height: vista.y1 - vista.y0,
+    viewBox: `${vista.x0} ${vista.y0} ${vista.x1 - vista.x0} ${vista.y1 - vista.y0}`,
   });
+  svg.append(stato.scenario.elemento);
+
   svg.append(creaSvg('defs', {},
     creaSvg('marker', { id: 'punta', viewBox: '0 0 10 10', refX: 9, refY: 5, markerWidth: 6.5, markerHeight: 6.5, orient: 'auto' },
       creaSvg('path', { d: 'M 0 0 L 10 5 L 0 10 z', classe: 'punta' })),
     creaSvg('marker', { id: 'punta-sospeso', viewBox: '0 0 10 10', refX: 9, refY: 5, markerWidth: 6.5, markerHeight: 6.5, orient: 'auto' },
       creaSvg('path', { d: 'M 0 0 L 10 5 L 0 10 z', classe: 'punta sospeso' }))));
 
-  // Fili, associati alle persone per l'accensione al passaggio del mouse.
   const filoDi = new Map();
   const aggiungi = (id, el) => {
     if (!id) return;
     if (!filoDi.has(id)) filoDi.set(id, []);
     filoDi.get(id).push(el);
   };
-  const coniugiVisti = new Set();
   for (const c of collegamenti) {
-    const el = filo(c, bounds);
+    const el = filo(c);
     svg.append(el);
     if (c.tipo === 'coniuge') continue;
-    const idBasso = personaAPunto(c.x2, c.y2, posizioni);
-    const idAlto = personaAPunto(c.x1, c.y1, posizioni);
-    aggiungi(idBasso, el);
-    aggiungi(idAlto, el);
+    aggiungi(personaAPunto(c.x2, c.y2, posizioni), el);
+    aggiungi(personaAPunto(c.x1, c.y1, posizioni), el);
   }
   stato.bordi = filoDi;
   tela.append(svg);
 
-  // Linee guida delle generazioni (solo vista famiglia).
-  if (stato.modo === 'famiglia' && stato.righe) {
-    for (const r of stato.righe) {
-      tela.append(crea('div', {
-        classe: 'guida',
-        style: `left:${bounds.x0 - 96}px;top:${r.y - 24}px`,
-        testo: r.gen === 0 ? 'centro' : `generazione ${r.gen > 0 ? '+' : ''}${r.gen}`,
-      }));
-    }
-  }
-
   for (const [id, pos] of posizioni) {
     const p = stato.modello.per.get(id);
-    const el = schedaVisiva(p, pos);
-    if (id === stato.focus && stato.modo === 'famiglia') el.classList.add('centrale');
-    tela.append(el);
+    tela.append(schedaVisiva(p, pos));
   }
 }
 
@@ -167,7 +133,7 @@ function personaAPunto(x, y, posizioni) {
   return null;
 }
 
-function filo(c, bounds) {
+function filo(c) {
   if (c.tipo === 'coniuge') {
     return creaSvg('line', { x1: c.x1, y1: c.y1, x2: c.x2, y2: c.y2, classe: 'filo coniuge' });
   }
@@ -217,7 +183,6 @@ function iniziali(p) {
 function applica() {
   const v = stato.vista;
   sel('#tela').style.transform = `translate(${v.x}px, ${v.y}px) scale(${v.k})`;
-  disegnaMinimappa();
 }
 
 function vola(bersaglio, durata = 420) {
@@ -249,35 +214,34 @@ function zoomCentro(fattore) {
 }
 
 function limita(k) {
-  return Math.min(2.5, Math.max(0.15, k));
+  return Math.min(2.5, Math.max(0.05, k));
 }
 
-// Inquadra il layout corrente: vicino nella vista famiglia, tutto nella vista completa.
-function inquadra(animato = false) {
-  const { bounds, posizioni } = stato.layout;
+// Inquadra tutto: albero, cielo e prato dentro lo schermo.
+function inquadra(animato = true) {
   const rett = sel('#campo').getBoundingClientRect();
-  let k, x, y;
-  if (stato.modo === 'famiglia') {
-    // larghezza della riga del focus
-    const foc = posizioni.get(stato.focus);
-    let sx = foc.x, dx = foc.x + LARGHEZZA;
-    const g0 = 0;
-    for (const [id, p] of posizioni) {
-      if (stato.layout.gen.get(id) !== 0) continue;
-      sx = Math.min(sx, p.x); dx = Math.max(dx, p.x + LARGHEZZA);
-    }
-    const larghezzaRiga = dx - sx;
-    k = limita(Math.min(1.15, (rett.width - 60) / larghezzaRiga));
-    const centroX = (sx + dx) / 2;
-    x = rett.width / 2 - centroX * k;
-    y = rett.height * 0.42 - (foc.y + ALTEZZA / 2) * k;
-  } else {
-    k = limita(Math.min((rett.width - 40) / (bounds.x1 - bounds.x0), (rett.height - 40) / (bounds.y1 - bounds.y0)));
-    x = (rett.width - (bounds.x1 - bounds.x0) * k) / 2 - bounds.x0 * k;
-    y = (rett.height - (bounds.y1 - bounds.y0) * k) / 2 - bounds.y0 * k;
-  }
-  const bersaglio = { k, x, y };
+  const b = stato.vistaBounds;
+  const k = limita(Math.min((rett.width - 24) / (b.x1 - b.x0), (rett.height - 24) / (b.y1 - b.y0)));
+  const bersaglio = {
+    k,
+    x: (rett.width - (b.x1 - b.x0) * k) / 2 - b.x0 * k,
+    y: (rett.height - (b.y1 - b.y0) * k) / 2 - b.y0 * k,
+  };
   if (animato) vola(bersaglio); else { stato.vista = bersaglio; applica(); }
+}
+
+// Porta una persona al centro dello schermo.
+function vai(id) {
+  const pos = stato.layout.posizioni.get(id);
+  if (!pos) return;
+  const rett = sel('#campo').getBoundingClientRect();
+  const k2 = Math.max(stato.vista.k, 0.75);
+  vola({
+    k: k2,
+    x: rett.width / 2 - (pos.x + LARGHEZZA / 2) * k2,
+    y: rett.height / 2 - (pos.y + ALTEZZA / 2) * k2,
+  });
+  apriScheda(id);
 }
 
 // ---------- Interazioni ----------
@@ -341,7 +305,6 @@ function collegaInterazioni() {
     zoomDa(evento.clientX, evento.clientY, evento.deltaY < 0 ? 1.12 : 1 / 1.12);
   }, { passive: false });
 
-  // Hover: tooltip e fili accesi
   tela.addEventListener('pointerover', evento => {
     const carta = evento.target.closest('.persona');
     if (!carta) return;
@@ -356,26 +319,24 @@ function collegaInterazioni() {
     document.querySelectorAll('.filo.attiva').forEach(e => e.classList.remove('attiva'));
   });
 
-  // Clic: apre la scheda. Doppio clic: rende centrale la persona.
   tela.addEventListener('click', evento => {
     const carta = evento.target.closest('.persona');
     if (carta && !trascinato) apriScheda(carta.dataset.id);
   });
   tela.addEventListener('dblclick', evento => {
     const carta = evento.target.closest('.persona');
-    if (carta) focalizza(carta.dataset.id);
+    if (carta) vai(carta.dataset.id);
   });
 
   sel('#piu').addEventListener('click', () => zoomCentro(1.25));
   sel('#meno').addEventListener('click', () => zoomCentro(1 / 1.25));
   sel('#adatta').addEventListener('click', () => inquadra(true));
-  sel('#modo').addEventListener('click', () => cambiaModo());
 
   sel('#ricerca').addEventListener('input', evento => mostraRisultati(evento.target.value));
   sel('#ricerca').addEventListener('keydown', evento => {
     if (evento.key === 'Enter') {
       const prima = sel('#risultati .risultato');
-      if (prima) { focalizza(prima.dataset.id, { apriScheda: true }); sel('#ricerca').value = ''; sel('#risultati').innerHTML = ''; }
+      if (prima) { vai(prima.dataset.id); sel('#ricerca').value = ''; sel('#risultati').innerHTML = ''; }
     }
     if (evento.key === 'Escape') sel('#risultati').innerHTML = '';
   });
@@ -388,108 +349,25 @@ function collegaInterazioni() {
     evidenzia();
   });
 
-  // Tastiera: frecce per muoversi fra le persone, invio per la scheda.
   document.addEventListener('keydown', evento => {
     if (evento.target.matches('input, textarea')) return;
-    if (evento.key === 'Escape') { sel('#pannello').classList.remove('aperto'); return; }
-    if (stato.modo !== 'famiglia') return;
-    const p = stato.modello.per.get(stato.focus);
-    const pos = stato.layout.posizioni;
-    const centroFoc = pos.get(stato.focus);
-    const piuVicino = lista => {
-      const validi = lista.filter(Boolean);
-      if (!validi.length) return null;
-      validi.sort((a, b) => Math.abs(pos.get(a).x - centroFoc.x) - Math.abs(pos.get(b).x - centroFoc.x));
-      return validi[0];
-    };
-    let bersaglio = null;
-    if (evento.key === 'ArrowUp') bersaglio = piuVicino([p.padre, p.madre]);
-    if (evento.key === 'ArrowDown') bersaglio = piuVicino(stato.modello.figliDi.get(stato.focus) || []);
-    if (evento.key === 'ArrowLeft' || evento.key === 'ArrowRight') {
-      const fratelli = new Set();
-      for (const g of [p.padre, p.madre]) {
-        if (!g) continue;
-        for (const f of stato.modello.figliDi.get(g) || []) fratelli.add(f);
-      }
-      const lista = [...fratelli, stato.focus];
-      lista.sort((a, b) => (stato.modello.annoDi(stato.modello.per.get(a)) ?? 99999) - (stato.modello.annoDi(stato.modello.per.get(b)) ?? 99999));
-      const i = lista.indexOf(stato.focus);
-      bersaglio = lista[Math.max(0, Math.min(lista.length - 1, i + (evento.key === 'ArrowRight' ? 1 : -1)))];
-    }
-    if (evento.key === 'Enter') apriScheda(stato.focus);
+    if (evento.key === 'Escape') sel('#pannello').classList.remove('aperto');
     if (evento.key === '+' || evento.key === '=') zoomCentro(1.25);
     if (evento.key === '-') zoomCentro(1 / 1.25);
     if (evento.key === '0') inquadra(true);
-    if (bersaglio) { evento.preventDefault(); focalizza(bersaglio); }
   });
 
-  // Pannello: "rendi centrale" e spostamento fra persone
   sel('#corpo-scheda').addEventListener('click', evento => {
-    const bottone = evento.target.closest('.bottone-centra');
-    if (bottone) focalizza(bottone.dataset.id, { apriScheda: true });
     const relazione = evento.target.closest('.relazione');
-    if (relazione) focalizza(relazione.dataset.id, { apriScheda: true });
+    if (relazione) vai(relazione.dataset.id);
   });
 
-  // Minimappa
-  const mini = sel('#minimappa');
-  let miniTrascina = false;
-  const puntoLayout = evento => {
-    const r = mini.getBoundingClientRect();
-    const b = stato.completa.bounds;
-    const fx = (evento.clientX - r.left) / r.width;
-    const fy = (evento.clientY - r.top) / r.height;
-    return { x: b.x0 + fx * (b.x1 - b.x0), y: b.y0 + fy * (b.y1 - b.y0) };
-  };
-  const centroSu = punto => {
-    const v = stato.vista;
-    vola({ k: v.k, x: campo.offsetWidth / 2 - punto.x * v.k, y: campo.offsetHeight / 2 - punto.y * v.k }, 250);
-  };
-  mini.addEventListener('pointerdown', evento => {
-    if (stato.modo !== 'completa') { cambiaModo('completa'); }
-    miniTrascina = true;
-    centroSu(puntoLayout(evento));
-  });
-  window.addEventListener('pointermove', evento => {
-    if (!miniTrascina) return;
-    centroSu(puntoLayout(evento));
-  });
-  window.addEventListener('pointerup', () => { miniTrascina = false; });
-
-  // Suggerimento: sparisce al primo clic
   setTimeout(() => sel('#suggerimento')?.classList.add('sparisce'), 9000);
   tela.addEventListener('click', () => sel('#suggerimento')?.classList.add('sparisce'), { once: true });
 }
 
 function distanza(a, b) {
   return Math.hypot(a.x - b.x, a.y - b.y);
-}
-
-function cambiaModo(modo) {
-  stato.modo = modo || (stato.modo === 'famiglia' ? 'completa' : 'famiglia');
-  if (stato.modo === 'famiglia' && !stato.focus) stato.focus = stato.radice;
-  ridisegna();
-}
-
-// Rende centrale una persona (vista famiglia) o ci vola sopra (vista completa).
-function focalizza(id, opzioni = {}) {
-  if (stato.modo === 'completa') {
-    const pos = stato.completa.posizioni.get(id);
-    if (!pos) return;
-    const rett = sel('#campo').getBoundingClientRect();
-    vola({
-      k: Math.max(stato.vista.k, 0.9),
-      x: rett.width / 2 - (pos.x + LARGHEZZA / 2) * stato.vista.k,
-      y: rett.height / 2 - (pos.y + ALTEZZA / 2) * stato.vista.k,
-    });
-    if (opzioni.apriScheda) apriScheda(id);
-    evidenzia(id);
-    return;
-  }
-  stato.focus = id;
-  ridisegna();
-  if (opzioni.apriScheda) apriScheda(id);
-  else { stato.selezione = id; evidenzia(id); }
 }
 
 // ---------- Tooltip ----------
@@ -537,7 +415,7 @@ function apriScheda(id) {
   const corpo = sel('#corpo-scheda');
   corpo.innerHTML = '';
   corpo.append(
-    crea('button', { classe: 'bottone-centra', 'data-id': id, testo: '⌖ Rendi centrale' }),
+    crea('button', { classe: 'bottone-centra', 'data-id': id, testo: '⌖ Centra qui' }),
     crea('h2', { testo: s.nome }),
   );
   if (s.vita) corpo.append(crea('p', { classe: 'vita', testo: s.vita }));
@@ -600,38 +478,8 @@ function mostraRisultati(testo) {
   scatola.onclick = evento => {
     const b = evento.target.closest('.risultato');
     if (!b) return;
-    focalizza(b.dataset.id, { apriScheda: true });
+    vai(b.dataset.id);
     sel('#ricerca').value = '';
     scatola.innerHTML = '';
   };
-}
-
-// ---------- Minimappa ----------
-
-function disegnaMinimappa() {
-  const telaMini = sel('#minimappa');
-  if (!telaMini || !stato.completa) return;
-  const ctx = telaMini.getContext('2d');
-  const W = telaMini.width, H = telaMini.height;
-  ctx.clearRect(0, 0, W, H);
-  const b = stato.completa.bounds;
-  const sx = (W - 16) / (b.x1 - b.x0);
-  const sy = (H - 16) / (b.y1 - b.y0);
-  const s = Math.min(sx, sy);
-  const ox = (W - (b.x1 - b.x0) * s) / 2, oy = (H - (b.y1 - b.y0) * s) / 2;
-  const X = x => ox + (x - b.x0) * s;
-  const Y = y => oy + (y - b.y0) * s;
-  for (const [id, p] of stato.completa.posizioni) {
-    const per = stato.modello.per.get(id);
-    ctx.fillStyle = per.sesso === 'F' ? 'rgba(169,96,102,.75)' : 'rgba(76,113,145,.75)';
-    if (id === stato.focus && stato.modo === 'famiglia') ctx.fillStyle = '#c9a24b';
-    ctx.fillRect(X(p.x), Y(p.y), Math.max(2, LARGHEZZA * s), Math.max(3, ALTEZZA * s));
-  }
-  if (stato.modo === 'completa') {
-    const v = stato.vista;
-    const campo = sel('#campo').getBoundingClientRect();
-    ctx.strokeStyle = '#c9a24b';
-    ctx.lineWidth = 2;
-    ctx.strokeRect(X(-v.x / v.k), Y(-v.y / v.k), (campo.width / v.k) * s, (campo.height / v.k) * s);
-  }
 }
