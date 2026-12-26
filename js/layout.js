@@ -9,6 +9,7 @@ export const RIGA = 198;
 
 // Raggruppa i fratelli sotto la stessa coppia di genitori.
 function famiglie(modello) {
+  const per = new Map(modello.dati.persone.map(p => [p.id, p]));
   const mappa = new Map();
   const prendi = chiave => {
     if (!mappa.has(chiave)) mappa.set(chiave, { chiave, genitori: [], figli: [] });
@@ -17,11 +18,13 @@ function famiglie(modello) {
   const indice = new Map(modello.dati.persone.map((p, i) => [p.id, i]));
 
   for (const p of modello.dati.persone) {
-    if (p.padre || p.madre) {
-      const f = prendi([p.padre, p.madre].filter(Boolean).sort().join('+'));
-      if (!f.genitori.length) {
-        f.genitori = [p.padre, p.madre].filter(Boolean);
-      }
+    // Un figlio senza padre (o senza madre) entra nella famiglia della coppia del genitore che ha.
+    let pa = p.padre, ma = p.madre;
+    if (!pa && ma) { const g = per.get(ma); if (g && g.coniuge) pa = g.coniuge; }
+    if (!ma && pa) { const g = per.get(pa); if (g && g.coniuge) ma = g.coniuge; }
+    if (pa || ma) {
+      const f = prendi([pa, ma].filter(Boolean).sort().join('+'));
+      if (!f.genitori.length) f.genitori = [pa, ma].filter(Boolean);
       f.figli.push(p.id);
     }
     if (p.coniuge) {
