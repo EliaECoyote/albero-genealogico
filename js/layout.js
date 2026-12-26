@@ -1,7 +1,7 @@
 // Layout dell'albero: una scheda per persona, coppie affiancate, figli sotto.
 
-export const LARGHEZZA = 152;
-export const ALTEZZA = 92;
+export const LARGHEZZA = 128;
+export const ALTEZZA = 80;
 export const GAP_COPPIA = 16;
 export const GAP_FRATELLI = 30;
 export const GAP_RADICI = 84;
