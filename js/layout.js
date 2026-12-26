@@ -312,7 +312,6 @@ export function layoutVista(modello, focusId) {
     const q = posizioni.get(id); q.x += sposta0; centroDi.set(id, q.x + LARGHEZZA / 2);
   });
 
-  // Righe verso l'alto: ogni unità sotto il centro dei suoi figli già disposti.
   const anchorDi = new Map();
   const calcolaAncore = (riga, direzione) => {
     for (const id of riga) {
@@ -326,39 +325,39 @@ export function layoutVista(modello, focusId) {
       anchorDi.set(id, bersagli.length ? bersagli.reduce((s, v) => s + v, 0) / bersagli.length : null);
     }
   };
-  for (const g of [-1, -2, -3]) {
+  // Righe verso l'alto e verso il basso: ogni unità si centra sulla sua ancora
+  // (il centro dei figli per gli antenati, dei genitori per i discendenti),
+  // spingendosi in avanti solo quando si sovrappone a un'altra unità.
+  const larghezzaUnita = u => u.length * LARGHEZZA + (u.length - 1) * GAP_COPPIA;
+  const disponiRigaAncorate = g => {
     const riga = perRiga.get(g) || [];
-    calcolaAncore(riga, 'giu');
+    if (!riga.length) return;
+    calcolaAncore(riga, g < 0 ? 'giu' : 'su');
     const unita = raggruppaCoppie(riga);
-    unita.sort((a, b) => (anchorDi.get(a[0]) ?? annoUnita(a) * 4) - (anchorDi.get(b[0]) ?? annoUnita(b) * 4));
-    disponiRiga(g, unita);
-    // centra la riga sul centro delle ancore note
-    const note = riga.map(id => anchorDi.get(id)).filter(v => v != null);
-    if (note.length) {
-      const media = note.reduce((s, v) => s + v, 0) / note.length;
-      let s = 0, n = 0;
-      for (const id of riga) { s += centroDi.get(id); n++; }
-      const sposta = media - s / n;
-      for (const id of riga) { const q = posizioni.get(id); q.x += sposta; centroDi.set(id, q.x + LARGHEZZA / 2); }
+    const anchorDiUnita = u => {
+      const valori = u.map(id => anchorDi.get(id)).filter(v => v != null);
+      return valori.length ? valori.reduce((s, v) => s + v, 0) / valori.length : null;
+    };
+    const ordinate = unita.map(u => ({ u, a: anchorDiUnita(u) }))
+      .sort((p, q) => (p.a ?? annoUnita(p.u) * 4) - (q.a ?? annoUnita(q.u) * 4));
+    const xDi = new Map();
+    let prevEnd = -Infinity;
+    for (const { u, a } of ordinate) {
+      let x = a != null ? a - larghezzaUnita(u) / 2 : null;
+      if (x == null || x < prevEnd + GAP) x = Number.isFinite(prevEnd) ? prevEnd + GAP : 0;
+      xDi.set(u, x);
+      prevEnd = x + larghezzaUnita(u);
     }
-  }
-  // Righe verso il basso: ogni unità sopra il centro dei suoi genitori.
-  for (const g of [1, 2]) {
-    const riga = perRiga.get(g) || [];
-    if (!riga.length) continue;
-    calcolaAncore(riga, 'su');
-    const unita = raggruppaCoppie(riga);
-    unita.sort((a, b) => (anchorDi.get(a[0]) ?? annoUnita(a) * 4) - (anchorDi.get(b[0]) ?? annoUnita(b) * 4));
-    disponiRiga(g, unita);
-    const note = riga.map(id => anchorDi.get(id)).filter(v => v != null);
-    if (note.length) {
-      const media = note.reduce((s, v) => s + v, 0) / note.length;
-      let s = 0, n = 0;
-      for (const id of riga) { s += centroDi.get(id); n++; }
-      const sposta = media - s / n;
-      for (const id of riga) { const q = posizioni.get(id); q.x += sposta; centroDi.set(id, q.x + LARGHEZZA / 2); }
+    for (const { u } of ordinate) {
+      const ux = xDi.get(u);
+      u.forEach((id, i) => {
+        posizioni.set(id, { x: ux + i * (LARGHEZZA + GAP_COPPIA), y: yDi(g) });
+        centroDi.set(id, ux + i * (LARGHEZZA + GAP_COPPIA) + LARGHEZZA / 2);
+      });
     }
-  }
+  };
+  for (const g of [1, 2]) disponiRigaAncorate(g);
+  for (const g of [-1, -2, -3]) disponiRigaAncorate(g);
 
   // Collegamenti.
   const collegamenti = [];
