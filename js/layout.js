@@ -453,7 +453,7 @@ export function layoutPoster(modello, radiceId) {
     const occupato = unita.reduce((s, u) => s + u.length * LARGHEZZA, 0);
     const passo = Math.max(16, (larghezza - occupato) / (unita.length + 1));
     let x = -larghezza / 2 + passo;
-    const y = g * PASSO;
+    const y = (maxGen - g) * PASSO;
     for (const u of unita) {
       for (const id of u) { posizioni.set(id, { x, y }); x += LARGHEZZA; }
       x += passo;

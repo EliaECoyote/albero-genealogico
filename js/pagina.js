@@ -3,12 +3,10 @@
 import { sel, crea, creaSvg, decifraTesto } from './comune.js';
 import { creaModello, scheda, nomeCompleto, cerca } from './modello.js';
 import { layoutPoster, LARGHEZZA, ALTEZZA } from './layout.js';
-import { disegnaScenario } from './scenario.js';
 
 const stato = {
   modello: null,
   layout: null,
-  scenario: null,
   vista: { k: 1, x: 0, y: 0 },
   selezione: null,
   bordi: new Map(),
@@ -74,8 +72,14 @@ function apri(testoJson) {
   collegaInterazioni();
   disegna();
   inquadra(false);
-  // Vista di benvenuto: la parte centrale dell'albero, leggibile.
-  vola({ k: 0.3, x: sel('#campo').getBoundingClientRect().width / 2, y: sel('#campo').getBoundingClientRect().height * 0.42 - 560 * 0.3 }, 900);
+  // Vista di benvenuto: tutto il grafico, nitido.
+  const rett = sel('#campo').getBoundingClientRect();
+  const k2 = Math.min(0.55, (rett.height - 60) / (stato.layout.bounds.y1 - stato.layout.bounds.y0));
+  vola({
+    k: k2,
+    x: rett.width / 2 - (stato.layout.bounds.x0 + (stato.layout.bounds.x1 - stato.layout.bounds.x0) / 2) * k2,
+    y: rett.height / 2 - (stato.layout.bounds.y0 + (stato.layout.bounds.y1 - stato.layout.bounds.y0) / 2) * k2,
+  }, 900);
 }
 
 // ---------- Disegno ----------
@@ -85,20 +89,13 @@ function disegna() {
   const tela = sel('#tela');
   tela.innerHTML = '';
 
-  stato.scenario = disegnaScenario(stato.modello, stato.layout, stato.radice);
-  const sc = stato.scenario.bounds;
-  const vista = {
-    x0: Math.min(bounds.x0, sc.x0), y0: Math.min(bounds.y0, sc.y0),
-    x1: Math.max(bounds.x1, sc.x1), y1: Math.max(bounds.y1, sc.y1),
-  };
-  stato.vistaBounds = vista;
+  stato.vistaBounds = bounds;
 
   const svg = creaSvg('svg', {
     classe: 'fili',
-    width: vista.x1 - vista.x0, height: vista.y1 - vista.y0,
-    viewBox: `${vista.x0} ${vista.y0} ${vista.x1 - vista.x0} ${vista.y1 - vista.y0}`,
+    width: bounds.x1 - bounds.x0, height: bounds.y1 - bounds.y0,
+    viewBox: `${bounds.x0} ${bounds.y0} ${bounds.x1 - bounds.x0} ${bounds.y1 - bounds.y0}`,
   });
-  svg.append(stato.scenario.elemento);
 
   svg.append(creaSvg('defs', {},
     creaSvg('marker', { id: 'punta', viewBox: '0 0 10 10', refX: 9, refY: 5, markerWidth: 6.5, markerHeight: 6.5, orient: 'auto' },
@@ -137,7 +134,15 @@ function personaAPunto(x, y, posizioni) {
 
 function filo(c) {
   if (c.tipo === 'coniuge') {
-    return creaSvg('line', { x1: c.x1, y1: c.y1, x2: c.x2, y2: c.y2, classe: 'filo coniuge' });
+    const g = creaSvg('g', {});
+    g.append(creaSvg('line', { x1: c.x1, y1: c.y1, x2: c.x2, y2: c.y2, classe: 'filo coniuge' }));
+    const cuore = creaSvg('text', {
+      x: (c.x1 + c.x2) / 2, y: c.y1 + 5, 'text-anchor': 'middle',
+      'font-size': 15, fill: '#e58ba0', 'font-family': 'sans-serif',
+    });
+    cuore.textContent = '\u2764';
+    g.append(cuore);
+    return g;
   }
   const mx = (c.x1 + c.x2) / 2;
   const my = (c.y1 + c.y2) / 2;
