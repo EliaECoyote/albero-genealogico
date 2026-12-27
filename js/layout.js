@@ -135,7 +135,16 @@ export function calcolaLayout(modello, radiceId) {
       const yc = (maxGen - gen.get(c)) * RIGA;
       if (!u) {
         const pc = posizioni.get(c);
-        collegamenti.push({ tipo: 'figlio', x1: centroCoppia, y1: yCoppia + ALTEZZA, x2: pc.x + LARGHEZZA / 2, y2: yc });
+        // Un figlio con un solo genitore noto si lega alla sua scheda,
+        // non alla coppia: il disegno non deve affermare un padre che non
+        // risulta dai dati.
+        const cp = modello.per.get(c);
+        let x1 = centroCoppia;
+        if (cp && ((cp.padre && !cp.madre) || (cp.madre && !cp.padre))) {
+          const solo = posizioni.get(cp.padre || cp.madre);
+          if (solo) x1 = solo.x + LARGHEZZA / 2;
+        }
+        collegamenti.push({ tipo: 'figlio', x1, y1: yCoppia + ALTEZZA, x2: pc.x + LARGHEZZA / 2, y2: yc });
       } else if (u.sopra === f) {
         const pu = posizioni.get(u.genitori[0]);
         const pu2 = posizioni.get(u.genitori[u.genitori.length - 1]);
