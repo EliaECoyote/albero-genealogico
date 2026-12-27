@@ -262,7 +262,7 @@ body.sbloccato #porta { display: none; }
 }
 #campo:active { cursor: grabbing; }
 #tela { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
-svg.fili { position: absolute; left: 0; top: 0; overflow: visible; }
+svg.fili { position: absolute; overflow: visible; }
 svg.fili line {
   stroke: var(--linea);
   stroke-width: 2.5;

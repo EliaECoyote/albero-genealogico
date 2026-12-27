@@ -447,19 +447,63 @@ export function layoutPoster(modello, radiceId) {
     return { larghezza: naturale + 240, unita };
   };
 
+  // Posizionamento con ancoraggio: due passate alternate in cui ogni gruppo
+  // di famiglia si centra sotto i suoi genitori e sopra i suoi figli.
   const posizioni = new Map();
-  for (const [g] of [...righe.entries()].sort((a, b) => b[0] - a[0])) {
-    const { larghezza, unita } = larghezzaChioma(g);
-    const occupato = unita.reduce((s, u) => s + u.length * LARGHEZZA, 0);
-    const passo = Math.max(16, (larghezza - occupato) / (unita.length + 1));
-    let x = -larghezza / 2 + passo;
-    const y = (maxGen - g) * PASSO;
-    for (const u of unita) {
-      for (const id of u) { posizioni.set(id, { x, y }); x += LARGHEZZA; }
-      x += passo;
+  const centro = new Map();
+  const y = g => (maxGen - g) * PASSO;
+
+  // stato iniziale: ordine del layout precedente
+  for (const [g, lista] of righe.entries()) {
+    for (const q of lista) {
+      posizioni.set(q.id, { x: q.x, y: y(g) });
+      centro.set(q.id, q.x + LARGHEZZA / 2);
     }
   }
 
+  const figliDiretti = id => (modello.figliDi.get(id) || []).filter(f => posizioni.has(f));
+
+  const disponiRiga = (g, tipoAncora) => {
+    const unita = raggruppaCoppie(righe.get(g) || []);
+    const ancoraDi = u => {
+      const valori = [];
+      for (const id of u) {
+        const p = per.get(id);
+        if (tipoAncora === 'genitori') {
+          for (const k of ['padre', 'madre']) {
+            if (p[k] && centro.has(p[k])) valori.push(centro.get(p[k]));
+          }
+        } else {
+          for (const f of figliDiretti(id)) valori.push(centro.get(f));
+        }
+      }
+      return valori.length ? valori.reduce((s, v) => s + v, 0) / valori.length : null;
+    };
+    const w = u => u.length * LARGHEZZA + (u.length - 1) * GAP_COPPIA;
+    const ordinate = unita.map(u => ({ u, a: ancoraDi(u) }))
+      .sort((p, q) => (p.a ?? centro.get(p.u[0])) - (q.a ?? centro.get(q.u[0])));
+    // posizione obiettivo: centrata sull'ancora; poi spazzata anti-sovrapposizione
+    const obiettivo = new Map();
+    for (const { u, a } of ordinate) obiettivo.set(u, a != null ? a - w(u) / 2 : centro.get(u[0]) - w(u) / 2);
+    let fine = -Infinity;
+    for (const { u } of ordinate) {
+      let x = obiettivo.get(u);
+      if (x < fine + 24) x = fine + 24;
+      obiettivo.set(u, x);
+      fine = x + w(u);
+    }
+    for (const { u } of ordinate) {
+      u.forEach((id, i) => {
+        posizioni.set(id, { x: obiettivo.get(u) + i * (LARGHEZZA + GAP_COPPIA), y: y(g) });
+        centro.set(id, obiettivo.get(u) + i * (LARGHEZZA + GAP_COPPIA) + LARGHEZZA / 2);
+      });
+    }
+  };
+
+  for (let giro = 0; giro < 3; giro++) {
+    for (let g = 0; g <= maxGen; g++) disponiRiga(g, 'genitori');
+    for (let g = maxGen; g >= 0; g--) disponiRiga(g, 'figli');
+  }
   // collegamenti: genitori sotto, figli sopra; coniugi accanto
   const collegamenti = [];
   const coniugiVisti = new Set();

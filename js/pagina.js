@@ -2,7 +2,7 @@
 
 import { sel, crea, creaSvg, decifraTesto } from './comune.js';
 import { creaModello, scheda, nomeCompleto, cerca } from './modello.js';
-import { layoutPoster, LARGHEZZA, ALTEZZA } from './layout.js';
+import { calcolaLayout, LARGHEZZA, ALTEZZA } from './layout.js';
 
 const stato = {
   modello: null,
@@ -61,7 +61,7 @@ function apri(testoJson) {
   document.body.classList.add('sbloccato');
 
   stato.modello = creaModello(dati);
-  stato.layout = layoutPoster(stato.modello, dati.radice);
+  stato.layout = calcolaLayout(stato.modello, dati.radice);
   stato.radice = dati.radice;
 
   sel('#titolo').textContent = dati.titolo || 'Albero genealogico';
