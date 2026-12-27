@@ -136,15 +136,7 @@ function personaAPunto(x, y, posizioni) {
 
 function filo(c) {
   if (c.tipo === 'coniuge') {
-    const g = creaSvg('g', {});
-    g.append(creaSvg('line', { x1: c.x1, y1: c.y1, x2: c.x2, y2: c.y2, classe: 'filo coniuge' }));
-    const cuore = creaSvg('text', {
-      x: (c.x1 + c.x2) / 2, y: c.y1 + 5, 'text-anchor': 'middle',
-      'font-size': 15, fill: '#e58ba0', 'font-family': 'sans-serif',
-    });
-    cuore.textContent = '\u2764';
-    g.append(cuore);
-    return g;
+    return creaSvg('line', { x1: c.x1, y1: c.y1, x2: c.x2, y2: c.y2, classe: 'filo coniuge' });
   }
   const my = (c.y1 + c.y2) / 2;
   const fine = c.y2 - 3; // la punta tocca il bordo della scheda senza sovrapporsi
