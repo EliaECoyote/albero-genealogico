@@ -100,9 +100,9 @@ function disegna() {
   });
 
   svg.append(creaSvg('defs', {},
-    creaSvg('marker', { id: 'punta', viewBox: '0 0 10 10', refX: 9, refY: 5, markerWidth: 6.5, markerHeight: 6.5, orient: 'auto' },
+    creaSvg('marker', { id: 'punta', viewBox: '0 0 10 10', refX: 10, refY: 5, markerWidth: 10, markerHeight: 10, markerUnits: 'userSpaceOnUse', orient: 'auto' },
       creaSvg('path', { d: 'M 0 0 L 10 5 L 0 10 z', classe: 'punta' })),
-    creaSvg('marker', { id: 'punta-sospeso', viewBox: '0 0 10 10', refX: 9, refY: 5, markerWidth: 6.5, markerHeight: 6.5, orient: 'auto' },
+    creaSvg('marker', { id: 'punta-sospeso', viewBox: '0 0 10 10', refX: 10, refY: 5, markerWidth: 10, markerHeight: 10, markerUnits: 'userSpaceOnUse', orient: 'auto' },
       creaSvg('path', { d: 'M 0 0 L 10 5 L 0 10 z', classe: 'punta sospeso' }))));
 
   const filoDi = new Map();
@@ -146,12 +146,12 @@ function filo(c) {
     g.append(cuore);
     return g;
   }
-  const mx = (c.x1 + c.x2) / 2;
   const my = (c.y1 + c.y2) / 2;
+  const fine = c.y2 - 3; // la punta tocca il bordo della scheda senza sovrapporsi
   const classe = c.tipo === 'sospeso' ? 'filo sospeso' : 'filo';
   const punta = c.tipo === 'sospeso' ? 'url(#punta-sospeso)' : 'url(#punta)';
   return creaSvg('path', {
-    d: `M ${c.x1} ${c.y1} C ${c.x1} ${my}, ${c.x2} ${my}, ${c.x2} ${c.y2}`,
+    d: `M ${c.x1} ${c.y1} C ${c.x1} ${my}, ${c.x2} ${my}, ${c.x2} ${fine}`,
     classe,
     'marker-end': punta,
   });
@@ -215,6 +215,20 @@ function zoomDa(cx, cy, fattore) {
   const rett = sel('#campo').getBoundingClientRect();
   const px = cx - rett.left, py = cy - rett.top;
   vola({ k: k2, x: px - ((px - v.x) * k2) / v.k, y: py - ((py - v.y) * k2) / v.k }, 160);
+}
+
+// Zoom col mouse: si applica subito, senza animazione, cosi' la rotella
+// resta fluida e non sfarfalla a ogni tacca.
+function zoomSubito(cx, cy, fattore) {
+  if (stato.animazione) { cancelAnimationFrame(stato.animazione); stato.animazione = null; }
+  const v = stato.vista;
+  const k2 = limita(v.k * fattore);
+  const rett = sel('#campo').getBoundingClientRect();
+  const px = cx - rett.left, py = cy - rett.top;
+  v.x = px - ((px - v.x) * k2) / v.k;
+  v.y = py - ((py - v.y) * k2) / v.k;
+  v.k = k2;
+  applica();
 }
 
 function zoomCentro(fattore) {
@@ -311,7 +325,10 @@ function collegaInterazioni() {
 
   campo.addEventListener('wheel', evento => {
     evento.preventDefault();
-    zoomDa(evento.clientX, evento.clientY, evento.deltaY < 0 ? 1.12 : 1 / 1.12);
+    const passo = 120;
+    const scala = evento.deltaMode === 1 ? 16 : 1;
+    const delta = Math.max(-passo, Math.min(passo, evento.deltaY * scala));
+    zoomSubito(evento.clientX, evento.clientY, Math.exp(-delta * 0.001));
   }, { passive: false });
 
   tela.addEventListener('pointerover', evento => {

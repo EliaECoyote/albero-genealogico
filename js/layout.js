@@ -102,7 +102,7 @@ export function calcolaLayout(modello, radiceId) {
     const w = f.larghezza;
     const wCoppia = larghezzaCoppia(f);
     const xCoppia = x0 + (w - wCoppia) / 2;
-    const yCoppia = gen.get(f.genitori[0]) * RIGA;
+    const yCoppia = (maxGen - gen.get(f.genitori[0])) * RIGA; // antenati in alto, giovani in basso
     // Una persona con due famiglie si disegna una sola volta, nella sua famiglia principale.
     const qui = f.genitori.filter(g => unitaDi.get(g) === f);
     qui.forEach((g, i) => {
@@ -124,7 +124,7 @@ export function calcolaLayout(modello, radiceId) {
       } else if (u) {
         collegamenti.push({ tipo: 'sospeso', daFamiglia: f, aFamiglia: u });
       } else {
-        const yc = gen.get(c) * RIGA;
+        const yc = (maxGen - gen.get(c)) * RIGA;
         posizioni.set(c, { x, y: yc });
         x += LARGHEZZA + GAP_FRATELLI;
       }
@@ -132,7 +132,7 @@ export function calcolaLayout(modello, radiceId) {
     // Collegamenti dalla coppia ai figli diretti.
     for (const c of f.figli) {
       const u = unitaDi.get(c);
-      const yc = gen.get(c) * RIGA;
+      const yc = (maxGen - gen.get(c)) * RIGA;
       if (!u) {
         const pc = posizioni.get(c);
         collegamenti.push({ tipo: 'figlio', x1: centroCoppia, y1: yCoppia + ALTEZZA, x2: pc.x + LARGHEZZA / 2, y2: yc });
