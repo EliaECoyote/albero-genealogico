@@ -102,7 +102,7 @@ export function calcolaLayout(modello, radiceId) {
     const w = f.larghezza;
     const wCoppia = larghezzaCoppia(f);
     const xCoppia = x0 + (w - wCoppia) / 2;
-    const yCoppia = (maxGen - gen.get(f.genitori[0])) * RIGA; // antenati in alto, giovani in basso
+    const yCoppia = gen.get(f.genitori[0]) * RIGA; // l'albero sale: antenati in basso
     // Una persona con due famiglie si disegna una sola volta, nella sua famiglia principale.
     const qui = f.genitori.filter(g => unitaDi.get(g) === f);
     qui.forEach((g, i) => {
@@ -124,7 +124,7 @@ export function calcolaLayout(modello, radiceId) {
       } else if (u) {
         collegamenti.push({ tipo: 'sospeso', daFamiglia: f, aFamiglia: u });
       } else {
-        const yc = (maxGen - gen.get(c)) * RIGA;
+        const yc = gen.get(c) * RIGA;
         posizioni.set(c, { x, y: yc });
         x += LARGHEZZA + GAP_FRATELLI;
       }
@@ -132,7 +132,7 @@ export function calcolaLayout(modello, radiceId) {
     // Collegamenti dalla coppia ai figli diretti.
     for (const c of f.figli) {
       const u = unitaDi.get(c);
-      const yc = (maxGen - gen.get(c)) * RIGA;
+      const yc = gen.get(c) * RIGA;
       if (!u) {
         const pc = posizioni.get(c);
         // Un figlio con un solo genitore noto si lega alla sua scheda,
@@ -144,12 +144,24 @@ export function calcolaLayout(modello, radiceId) {
           const solo = posizioni.get(cp.padre || cp.madre);
           if (solo) x1 = solo.x + LARGHEZZA / 2;
         }
-        collegamenti.push({ tipo: 'figlio', x1, y1: yCoppia + ALTEZZA, x2: pc.x + LARGHEZZA / 2, y2: yc });
+        const sotto = yc > yCoppia; // figlio sotto (charta) o sopra (albero che sale)
+        collegamenti.push({
+          tipo: 'figlio', x1,
+          y1: sotto ? yCoppia + ALTEZZA : yCoppia,
+          x2: pc.x + LARGHEZZA / 2,
+          y2: sotto ? yc : yc + ALTEZZA,
+        });
       } else if (u.sopra === f) {
         const pu = posizioni.get(u.genitori[0]);
         const pu2 = posizioni.get(u.genitori[u.genitori.length - 1]);
         const centro = (pu.x + pu2.x + LARGHEZZA) / 2;
-        collegamenti.push({ tipo: 'figlio', x1: centroCoppia, y1: yCoppia + ALTEZZA, x2: centro, y2: yc });
+        const sotto = yc > yCoppia;
+        collegamenti.push({
+          tipo: 'figlio', x1: centroCoppia,
+          y1: sotto ? yCoppia + ALTEZZA : yCoppia,
+          x2: centro,
+          y2: sotto ? yc : yc + ALTEZZA,
+        });
       }
     }
   };
@@ -178,7 +190,11 @@ export function calcolaLayout(modello, radiceId) {
       return { x: (p1.x + p2.x + LARGHEZZA) / 2, y: p1.y };
     };
     const da = centro(f), a = centro(u);
-    Object.assign(c, { x1: da.x, y1: da.y + ALTEZZA, x2: a.x, y2: a.y });
+    const sopra = a.y < da.y; // la famiglia del figlio sta piu' in alto: l'albero sale
+    Object.assign(c, {
+      x1: da.x, y1: sopra ? da.y : da.y + ALTEZZA,
+      x2: a.x, y2: sopra ? a.y + ALTEZZA : a.y,
+    });
   }
 
   for (const { x, y } of posizioni.values()) {

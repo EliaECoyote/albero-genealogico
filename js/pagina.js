@@ -139,7 +139,7 @@ function filo(c) {
     return creaSvg('line', { x1: c.x1, y1: c.y1, x2: c.x2, y2: c.y2, classe: 'filo coniuge' });
   }
   const my = (c.y1 + c.y2) / 2;
-  const fine = c.y2 - 3; // la punta tocca il bordo della scheda senza sovrapporsi
+  const fine = c.y2 < c.y1 ? c.y2 + 3 : c.y2 - 3; // la punta sfiora il bordo della scheda
   const classe = c.tipo === 'sospeso' ? 'filo sospeso' : 'filo';
   const punta = c.tipo === 'sospeso' ? 'url(#punta-sospeso)' : 'url(#punta)';
   return creaSvg('path', {
