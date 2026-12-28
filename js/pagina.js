@@ -99,6 +99,12 @@ function disegna() {
     style: `left:${bounds.x0}px;top:${bounds.y0}px`,
   });
 
+  svg.append(creaSvg('defs', {},
+    creaSvg('marker', { id: 'punta', viewBox: '0 0 10 10', refX: 10, refY: 5, markerWidth: 10, markerHeight: 10, markerUnits: 'userSpaceOnUse', orient: 'auto' },
+      creaSvg('path', { d: 'M 0 0 L 10 5 L 0 10 z', classe: 'punta' })),
+    creaSvg('marker', { id: 'punta-sospeso', viewBox: '0 0 10 10', refX: 10, refY: 5, markerWidth: 10, markerHeight: 10, markerUnits: 'userSpaceOnUse', orient: 'auto' },
+      creaSvg('path', { d: 'M 0 0 L 10 5 L 0 10 z', classe: 'punta sospeso' }))));
+
   const filoDi = new Map();
   const aggiungi = (id, el) => {
     if (!id) return;
@@ -108,7 +114,9 @@ function disegna() {
   for (const c of collegamenti) {
     const el = filo(c);
     svg.append(el);
-    for (const id of c.persone || []) aggiungi(id, el);
+    if (c.tipo === 'coniuge') continue;
+    aggiungi(personaAPunto(c.x2, c.y2, posizioni), el);
+    aggiungi(personaAPunto(c.x1, c.y1, posizioni), el);
   }
   stato.bordi = filoDi;
   tela.append(svg);
@@ -130,18 +138,15 @@ function filo(c) {
   if (c.tipo === 'coniuge') {
     return creaSvg('line', { x1: c.x1, y1: c.y1, x2: c.x2, y2: c.y2, classe: 'filo coniuge' });
   }
-  // famiglia: gambo dai genitori, binario orizzontale, tratti nei figli
-  const g = creaSvg('g', { classe: 'filo' });
-  const min = Math.min(c.x1, ...c.figli.map(q => q.x));
-  const max = Math.max(c.x1, ...c.figli.map(q => q.x));
-  g.append(creaSvg('path', {
-    d: `M ${c.x1} ${c.y1} L ${c.x1} ${c.busY} L ${min} ${c.busY} M ${c.x1} ${c.busY} L ${max} ${c.busY}`,
-    classe: 'filo',
-  }));
-  for (const q of c.figli) {
-    g.append(creaSvg('path', { d: `M ${q.x} ${c.busY} L ${q.x} ${q.y + 3}`, classe: 'filo' }));
-  }
-  return g;
+  const my = (c.y1 + c.y2) / 2;
+  const fine = c.y2 < c.y1 ? c.y2 + 3 : c.y2 - 3; // la punta sfiora il bordo della scheda
+  const classe = c.tipo === 'sospeso' ? 'filo sospeso' : 'filo';
+  const punta = c.tipo === 'sospeso' ? 'url(#punta-sospeso)' : 'url(#punta)';
+  return creaSvg('path', {
+    d: `M ${c.x1} ${c.y1} C ${c.x1} ${my}, ${c.x2} ${my}, ${c.x2} ${fine}`,
+    classe,
+    'marker-end': punta,
+  });
 }
 
 function dateBrevi(p) {
