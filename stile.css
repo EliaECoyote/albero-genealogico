@@ -549,3 +549,9 @@ svg.fili path.attiva { fill: none; }
 
 @media (max-width: 700px) {
   }
+
+/* La stirpe al passaggio del mouse: i fili della linea diretta */
+svg.fili path.linea, svg.fili line.linea {
+  stroke: #c9a24b;
+  stroke-width: 3;
+}

@@ -310,7 +310,7 @@ export function calcolaLayout(modello, radiceId) {
       const genitori = [persona.padre, persona.madre].filter(g => g && posizioni.has(g));
       if (!genitori.length) continue;
       const x1 = genitori.length === 2 ? (posizioni.get(genitori[0]).x + posizioni.get(genitori[1]).x) / 2 + LARGHEZZA / 2 : posizioni.get(genitori[0]).x + LARGHEZZA / 2;
-      cols.push({ tipo: 'figlio', x1, y1: posizioni.get(genitori[0]).y, x2: centroDi(id), y2: p.y + ALTEZZA });
+      cols.push({ tipo: 'figlio', x1, y1: posizioni.get(genitori[0]).y, x2: centroDi(id), y2: p.y + ALTEZZA, figlio: id });
     }
     return cols;
   };
