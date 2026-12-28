@@ -432,10 +432,7 @@ function apriScheda(id) {
   stato.selezione = id;
   const corpo = sel('#corpo-scheda');
   corpo.innerHTML = '';
-  corpo.append(
-    crea('button', { classe: 'bottone-centra', 'data-id': id, testo: '⌖ Centra qui' }),
-    crea('h2', { testo: s.nome }),
-  );
+  corpo.append(crea('h2', { testo: s.nome }));
   if (s.vita) corpo.append(crea('p', { classe: 'vita', testo: s.vita }));
   for (const nota of s.note) corpo.append(crea('p', { classe: 'nota', testo: nota }));
   for (const v of s.verifiche) corpo.append(crea('p', { classe: 'verifica', testo: `Da verificare: ${v}` }));

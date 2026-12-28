@@ -22,8 +22,7 @@ To move around:
   to the cursor, and the lines to their parents and children light up;
 - click a person to open their full card in the side panel: dates, notes,
   and clickable relatives (parents, spouse, siblings, children);
-- double-click a person, or press "⌖ Centra qui" in the card, to bring
-  them to the center of the screen;
+- double-click a person to bring them to the center of the screen;
 - the search box finds anyone by name and jumps to their card.
 
 ## Privacy
