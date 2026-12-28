@@ -154,20 +154,47 @@ export function calcolaLayout(modello, radiceId) {
     x += r.larghezza + GAP_RADICI;
   }
 
-  // I gruppi laterali (famiglie dei suoceri, secondi rami) si avvicinano
-  // alla famiglia in cui entrano sposandosi: niente curve che attraversano
-  // tutto il disegno. Ogni gruppo scivola in orizzontale fino al primo
-  // posto libero vicino alla sua ancora.
+  // Tre giri di [attrazione + allineamento]: prima i gruppi laterali
+  // (suoceri, secondi rami) scivolano accanto alla famiglia in cui
+  // entrano sposandosi, poi ogni gruppo di fratelli si centra sopra il
+  // punto medio dei genitori. I giri si rinforzano a vicenda e le
+  // frecce restano verticali dove lo spazio lo permette.
   const principale = radici.reduce((a, b) => (b.larghezza > a.larghezza ? b : a));
   const gruppoDellaFam = fam => (fam.genitori && fam.genitori.length ? gruppoDi.get(fam.genitori[0]) : undefined);
   const sospesoVerso = new Map();
   for (const ing of ingressi) sospesoVerso.set(ing.da, ing.a);
   const laterali = radici.filter(r => r !== principale);
+
+  const anchorDi = membri => {
+    const fam = unitaDi.get(membri[0]);
+    if (fam && fam.sopra) {
+      const g = fam.sopra.genitori.filter(q => posizioni.has(q));
+      if (g.length === 2) return (posizioni.get(g[0]).x + posizioni.get(g[1]).x) / 2 + LARGHEZZA / 2;
+      if (g.length === 1) return posizioni.get(g[0]).x + LARGHEZZA / 2;
+    }
+    const p = modello.per.get(membri[0]);
+    const gs = [p.padre, p.madre].filter(g => g && posizioni.has(g));
+    if (gs.length === 2) return (posizioni.get(gs[0]).x + posizioni.get(gs[1]).x) / 2 + LARGHEZZA / 2;
+    if (gs.length === 1) return posizioni.get(gs[0]).x + LARGHEZZA / 2;
+    return null;
+  };
+
+  const piazza = (unita, inizio) => {
+    let x = inizio;
+    for (const u of unita) {
+      const sinistro = Math.min(...u.map(q => posizioni.get(q).x));
+      const sposta = x - sinistro;
+      for (const q of u) posizioni.get(q).x += sposta;
+      x += u.length * LARGHEZZA + (u.length - 1) * GAP_COPPIA + GAP_FRATELLI;
+    }
+  };
+
   for (let giro = 0; giro < 3; giro++) {
+    // Attrazione: le carte piu' anziane di ogni gruppo laterale vanno
+    // dov'e' la famiglia in cui entrano sposandosi. L'allineamento di
+    // questo stesso giro ricompone i loro discendenti attorno a loro e
+    // spartisce lo spazio con i vicini.
     for (const r of laterali) {
-      const ids = [...gruppoDi.entries()].filter(([, g]) => g === r).map(([id]) => id);
-      if (!ids.length) continue;
-      // ancora: la famiglia in cui il gruppo entra, o un coniuge disegnato altrove
       let anchorX = null;
       for (const [da, a] of sospesoVerso) {
         if (gruppoDellaFam(da) === r && gruppoDellaFam(a) !== r) {
@@ -182,87 +209,71 @@ export function calcolaLayout(modello, radiceId) {
         }
       }
       if (anchorX == null) continue;
-      const miePos = ids.map(id => posizioni.get(id));
-      const minX = Math.min(...miePos.map(p => p.x)), maxX = Math.max(...miePos.map(p => p.x)) + LARGHEZZA;
-      const centro = (minX + maxX) / 2;
-      if (Math.abs(centro - anchorX) < 30) continue;
-      // rettangoli d'ingombro degli altri gruppi, per riga
-      const perY = new Map();
-      for (const [id, p] of posizioni) {
-        if (gruppoDi.get(id) === r) continue;
-        if (!perY.has(p.y)) perY.set(p.y, []);
-        perY.get(p.y).push(p.x);
-      }
-      const libero = dx => {
-        for (const p of miePos) {
-          const nx = p.x + dx;
-          for (const ox of perY.get(p.y) || []) {
-            if (Math.abs(nx - ox) < LARGHEZZA + 14) return false;
-          }
-        }
-        return true;
-      };
-      const base = anchorX - centro;
-      const dir = base >= 0 ? 1 : -1;
-      const passo = 26;
-      let sposta = null;
-      for (let k = 0; k < 1400 && sposta == null; k++) {
-        for (const dx of [base + k * passo * dir, base - k * passo * dir]) {
-          if (libero(dx)) { sposta = dx; break; }
-        }
-      }
-      if (sposta == null || Math.abs(sposta) < 30) continue;
-      for (const id of ids) posizioni.get(id).x += sposta;
+      const mie = r.genitori.filter(g => gruppoDi.get(g) === r && posizioni.has(g));
+      if (!mie.length) continue;
+      const centro = mie.reduce((s2, g) => s2 + posizioni.get(g).x + LARGHEZZA / 2, 0) / mie.length;
+      const sposta = anchorX - centro;
+      if (Math.abs(sposta) < 30) continue;
+      for (const g of mie) posizioni.get(g).x += sposta;
     }
-  }
 
-  // Compattazione: nelle fasce poco dense (le generazioni giovani) restano
-  // vuoti enormi sopra le famiglie numerose. Ogni vuoto piu' largo di un
-  // respiro si riduce; le coppie non si separano mai.
-  const SOGLIA_VUOTO = 180;
-  const bande = new Map();
-  for (const id of posizioni.keys()) {
-    const y = posizioni.get(id).y;
-    if (!bande.has(y)) bande.set(y, []);
-    bande.get(y).push(id);
-  }
-  for (const [y, ids] of bande) {
-    const inUnita = new Set();
-    const unita = [];
-    for (const id of [...ids].sort((a, b) => posizioni.get(a).x - posizioni.get(b).x)) {
-      if (inUnita.has(id)) continue;
-      const coniuge = modello.per.get(id).coniuge;
-      const coppia = coniuge && posizioni.has(coniuge) && posizioni.get(coniuge).y === y && !inUnita.has(coniuge);
-      if (coppia) { unita.push([id, coniuge]); inUnita.add(id); inUnita.add(coniuge); }
-      else { unita.push([id]); inUnita.add(id); }
+    // Allineamento: per ogni fascia, i gruppi di fratelli si centrano
+    // sulle ancore; quando piu' gruppi si accavallano, lo spazio extra
+    // se lo spartiscono tutti (catene), non solo l'ultimo.
+    const bande = new Map();
+    for (const id of posizioni.keys()) {
+      const y = posizioni.get(id).y;
+      if (!bande.has(y)) bande.set(y, []);
+      bande.get(y).push(id);
     }
-    for (let i = 1; i < unita.length; i++) {
-      const finePrecedente = Math.max(...unita[i - 1].map(q => posizioni.get(q).x)) + LARGHEZZA;
-      const inizio = Math.min(...unita[i].map(q => posizioni.get(q).x));
-      const vuoto = inizio - finePrecedente;
-      if (vuoto > SOGLIA_VUOTO) {
-        for (const q of unita[i]) posizioni.get(q).x -= vuoto - SOGLIA_VUOTO;
+    for (const [y, ids] of [...bande.entries()].sort((a, b) => b[0] - a[0])) {
+      const inUnita = new Set();
+      const unita = [];
+      for (const id of [...ids].sort((a, b) => posizioni.get(a).x - posizioni.get(b).x)) {
+        if (inUnita.has(id)) continue;
+        const coniuge = modello.per.get(id).coniuge;
+        if (coniuge && posizioni.has(coniuge) && posizioni.get(coniuge).y === y && !inUnita.has(coniuge)) {
+          unita.push([id, coniuge]);
+          inUnita.add(id); inUnita.add(coniuge);
+        } else {
+          unita.push([id]);
+          inUnita.add(id);
+        }
+      }
+      const gruppi = new Map();
+      for (const u of unita) {
+        const a = anchorDi(u);
+        const chiave = a == null ? 'sola:' + u[0] : Math.round(a * 4);
+        const ordina = a == null ? posizioni.get(u[0]).x + LARGHEZZA / 2 : a;
+        if (!gruppi.has(chiave)) gruppi.set(chiave, { ancora: a, ordina, unita: [] });
+        gruppi.get(chiave).unita.push(u);
+      }
+      const lista = [...gruppi.values()].map(g => ({
+        ...g,
+        larg: g.unita.reduce((somma, u) => somma + u.length * LARGHEZZA + (u.length - 1) * GAP_COPPIA + GAP_FRATELLI, -GAP_FRATELLI),
+      })).map(g => ({ ...g, inizio: g.ordina - g.larg / 2 })).sort((a, b) => a.inizio - b.inizio);
+      // catene di gruppi che si accavallano: ognuno cede un po' di spazio
+      let i = 0, finePrecedente = -Infinity;
+      while (i < lista.length) {
+        let j = i, fine = lista[i].inizio + lista[i].larg;
+        while (j + 1 < lista.length && lista[j + 1].inizio < fine + GAP_FRATELLI) {
+          j++;
+          fine = Math.max(fine, lista[j].inizio + lista[j].larg);
+        }
+        const largTot = lista.slice(i, j + 1).reduce((s2, g) => s2 + g.larg, 0) + (j - i) * GAP_FRATELLI;
+        const centri = lista.slice(i, j + 1).map(g => g.ordina);
+        const centro = (Math.min(...centri) + Math.max(...centri)) / 2;
+        let inizio = centro - largTot / 2;
+        if (inizio < finePrecedente + GAP_FRATELLI) inizio = finePrecedente + GAP_FRATELLI;
+        let x = inizio;
+        for (let k = i; k <= j; k++) {
+          piazza(lista[k].unita, x);
+          x += lista[k].larg + GAP_FRATELLI;
+        }
+        finePrecedente = inizio + largTot;
+        i = j + 1;
       }
     }
-  }
-
-  // Recentra ogni banda sull'asse dell'albero (il centro della banda piu'
-  // larga): la sagoma diventa un rombo compatto, non fasce spostate a caso.
-  let asse = 0, spanMax = -1;
-  for (const [y, ids] of bande) {
-    const xs = ids.map(id => posizioni.get(id).x);
-    const span = Math.max(...xs) - Math.min(...xs);
-    if (span > spanMax) {
-      spanMax = span;
-      asse = (Math.min(...xs) + Math.max(...xs) + LARGHEZZA) / 2;
-    }
-  }
-  for (const [y, ids] of bande) {
-    const xs = ids.map(id => posizioni.get(id).x);
-    const centro = (Math.min(...xs) + Math.max(...xs) + LARGHEZZA) / 2;
-    const sposta = asse - centro;
-    if (Math.abs(sposta) < 2) continue;
-    for (const id of ids) posizioni.get(id).x += sposta;
   }
 
   // I fili si ricavano dalle posizioni finali: i coniugi in orizzontale,
