@@ -296,6 +296,7 @@ export function calcolaLayout(modello, radiceId) {
       }
       return p.x + LARGHEZZA / 2;
     };
+    // matrimoni: linea orizzontale fra i coniugi
     for (const [id, p] of posizioni) {
       const persona = modello.per.get(id);
       if (persona.coniuge && posizioni.has(persona.coniuge)) {
@@ -304,13 +305,52 @@ export function calcolaLayout(modello, radiceId) {
           coppieViste.add(chiave);
           const q = posizioni.get(persona.coniuge);
           const [sx, dx] = p.x < q.x ? [p, q] : [q, p];
-          cols.push({ tipo: 'coniuge', x1: sx.x + LARGHEZZA, y1: p.y + ALTEZZA / 2, x2: dx.x, y2: p.y + ALTEZZA / 2 });
+          cols.push({ tipo: 'coniuge', x1: sx.x + LARGHEZZA, y1: p.y + ALTEZZA / 2, x2: dx.x, y2: p.y + ALTEZZA / 2, persone: [id, persona.coniuge] });
         }
       }
-      const genitori = [persona.padre, persona.madre].filter(g => g && posizioni.has(g));
-      if (!genitori.length) continue;
-      const x1 = genitori.length === 2 ? (posizioni.get(genitori[0]).x + posizioni.get(genitori[1]).x) / 2 + LARGHEZZA / 2 : posizioni.get(genitori[0]).x + LARGHEZZA / 2;
-      cols.push({ tipo: 'figlio', x1, y1: posizioni.get(genitori[0]).y, x2: centroDi(id), y2: p.y + ALTEZZA });
+    }
+    // famiglie: una linea esce dai genitori, sale dritta fino a un
+    // binario orizzontale, e da lì un tratto corto scende in ogni figlio.
+    // Da lontano si vede sempre da quale coppia nasce il ramo.
+    const perGenitori = new Map();
+    for (const [id, p] of posizioni) {
+      const persona = modello.per.get(id);
+      const gs = [persona.padre, persona.madre].filter(g => g && posizioni.has(g));
+      if (!gs.length) continue;
+      const chiave = gs.join('+');
+      if (!perGenitori.has(chiave)) perGenitori.set(chiave, { genitori: gs, figli: [] });
+      perGenitori.get(chiave).figli.push(id);
+    }
+    const famiglie = [...perGenitori.values()].map(f => {
+      const x1 = f.genitori.length === 2
+        ? (posizioni.get(f.genitori[0]).x + posizioni.get(f.genitori[1]).x) / 2 + LARGHEZZA / 2
+        : posizioni.get(f.genitori[0]).x + LARGHEZZA / 2;
+      const y1 = posizioni.get(f.genitori[0]).y;
+      const figli = f.figli.map(id => ({ x: centroDi(id), y: posizioni.get(id).y + ALTEZZA }));
+      return { x1, y1, figli, persone: [...f.genitori, ...f.figli] };
+    });
+    // i binari si dispongono a fasce: famiglie con intervalli distinti
+    // condividono la stessa profondità
+    const perCorridoio = new Map();
+    for (const f of famiglie) {
+      if (!perCorridoio.has(f.y1)) perCorridoio.set(f.y1, []);
+      perCorridoio.get(f.y1).push(f);
+    }
+    for (const lista of perCorridoio.values()) {
+      const estremo = f => Math.min(f.x1, ...f.figli.map(q => q.x));
+      lista.sort((a, b) => estremo(a) - estremo(b));
+      const occupati = [];
+      for (const f of lista) {
+        const min = Math.min(f.x1, ...f.figli.map(q => q.x));
+        const max = Math.max(f.x1, ...f.figli.map(q => q.x));
+        let slot = 0;
+        while (occupati.some(o => o.slot === slot && !(max + 24 < o.min || min - 24 > o.max)) && slot < 9) slot++;
+        occupati.push({ min, max, slot });
+        f.busY = f.y1 - 14 - slot * 8;
+      }
+    }
+    for (const f of famiglie) {
+      cols.push({ tipo: 'figlio', x1: f.x1, y1: f.y1, busY: f.busY, figli: f.figli, persone: f.persone });
     }
     return cols;
   };
@@ -329,7 +369,11 @@ export function calcolaLayout(modello, radiceId) {
   };
   const contaIncroci = () => {
     const cols = rifila();
-    const segs = cols.map(c => [c.x1, c.y1, c.x2, c.y2]);
+    const segs = [];
+    for (const c of cols) {
+      if (c.tipo === 'coniuge') segs.push([c.x1, c.y1, c.x2, c.y2]);
+      else for (const q of c.figli) segs.push([c.x1, c.y1, q.x, q.y]);
+    }
     let n = 0;
     for (let i = 0; i < segs.length; i++) {
       for (let j = i + 1; j < segs.length; j++) {
