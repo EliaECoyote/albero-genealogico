@@ -384,6 +384,33 @@ export function calcolaLayout(modello, radiceId) {
     if (!cambiati) break;
   }
 
+  // Rimatrimoni: chi si sposo' due volte sta in mezzo alle due mogli,
+  // ([moglie1][lui][moglie2]), tutte adiacenti. Cosi' i figli del primo
+  // matrimonio partono da fra moglie1 e lui, e quelli del secondo da fra
+  // lui e moglie2: mai piu' fili che nascono dal nulla.
+  for (const [id, p] of posizioni) {
+    const persona = modello.per.get(id);
+    const coniugeId = persona.coniuge;
+    if (!coniugeId || !posizioni.has(coniugeId)) continue;
+    const sposo = posizioni.get(coniugeId);
+    if (sposo.y !== p.y || Math.abs(sposo.x - p.x) > LARGHEZZA + GAP_COPPIA + 4) continue;
+    // una seconda moglie, disegnata come carta a se'?
+    let secondo = null;
+    for (const [id2, q] of posizioni) {
+      if (id2 === id || id2 === coniugeId) continue;
+      const altro = modello.per.get(id2);
+      if (altro && altro.coniuge === id) { secondo = q; break; }
+    }
+    if (!secondo || secondo.y !== p.y) continue;
+    if (secondo.x > p.x && p.x < sposo.x) {
+      const t = p.x; p.x = sposo.x; sposo.x = t;
+      secondo.x = p.x + LARGHEZZA + GAP_COPPIA;
+    } else if (secondo.x < p.x && p.x > sposo.x) {
+      const t = p.x; p.x = sposo.x; sposo.x = t;
+      secondo.x = p.x - LARGHEZZA - GAP_COPPIA;
+    }
+  }
+
   const collegamenti = rifila();
 
   for (const { x, y } of posizioni.values()) {
