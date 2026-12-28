@@ -2,10 +2,10 @@
 
 export const LARGHEZZA = 128;
 export const ALTEZZA = 80;
-export const GAP_COPPIA = 16;
-export const GAP_FRATELLI = 30;
+export const GAP_COPPIA = 14;
+export const GAP_FRATELLI = 26;
 export const GAP_RADICI = 84;
-export const RIGA = 198;
+export const RIGA = 176;
 
 // Raggruppa i fratelli sotto la stessa coppia di genitori.
 function famiglie(modello) {
@@ -206,7 +206,7 @@ export function calcolaLayout(modello, radiceId) {
   // Compattazione: nelle fasce poco dense (le generazioni giovani) restano
   // vuoti enormi sopra le famiglie numerose. Ogni vuoto piu' largo di un
   // respiro si riduce; le coppie non si separano mai.
-  const SOGLIA_VUOTO = 300;
+  const SOGLIA_VUOTO = 180;
   const bande = new Map();
   for (const id of posizioni.keys()) {
     const y = posizioni.get(id).y;
@@ -231,6 +231,25 @@ export function calcolaLayout(modello, radiceId) {
         for (const q of unita[i]) posizioni.get(q).x -= vuoto - SOGLIA_VUOTO;
       }
     }
+  }
+
+  // Recentra ogni banda sull'asse dell'albero (il centro della banda piu'
+  // larga): la sagoma diventa un rombo compatto, non fasce spostate a caso.
+  let asse = 0, spanMax = -1;
+  for (const [y, ids] of bande) {
+    const xs = ids.map(id => posizioni.get(id).x);
+    const span = Math.max(...xs) - Math.min(...xs);
+    if (span > spanMax) {
+      spanMax = span;
+      asse = (Math.min(...xs) + Math.max(...xs) + LARGHEZZA) / 2;
+    }
+  }
+  for (const [y, ids] of bande) {
+    const xs = ids.map(id => posizioni.get(id).x);
+    const centro = (Math.min(...xs) + Math.max(...xs) + LARGHEZZA) / 2;
+    const sposta = asse - centro;
+    if (Math.abs(sposta) < 2) continue;
+    for (const id of ids) posizioni.get(id).x += sposta;
   }
 
   // I fili si ricavano dalle posizioni finali: i coniugi in orizzontale,
