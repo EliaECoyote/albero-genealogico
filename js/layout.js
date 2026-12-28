@@ -96,7 +96,7 @@ export function calcolaLayout(modello, radiceId) {
 
   // Posizioni.
   const posizioni = new Map();
-  const collegamenti = [];
+  const ingressi = []; // famiglia di origine -> famiglia in cui il figlio e' disegnato
   const gruppoDi = new Map(); // scheda -> gruppo (famiglia radice) in cui e' disegnata
   const posiziona = (f, x0, profondo = 0, gruppo = f) => {
     if (profondo > 100) return;
@@ -110,13 +110,6 @@ export function calcolaLayout(modello, radiceId) {
       posizioni.set(g, { x: xCoppia + i * (LARGHEZZA + GAP_COPPIA), y: yCoppia });
       gruppoDi.set(g, gruppo);
     });
-    if (qui.length === 2) {
-      const y = yCoppia + ALTEZZA / 2;
-      collegamenti.push({ tipo: 'coniuge', root: gruppo, x1: xCoppia + LARGHEZZA, y1: y, x2: xCoppia + LARGHEZZA + GAP_COPPIA, y2: y });
-    }
-    const centroCoppia = qui.length
-      ? (posizioni.get(qui[0]).x + posizioni.get(qui[qui.length - 1]).x + LARGHEZZA) / 2
-      : xCoppia + wCoppia / 2;
     let x = x0 + (w - f.larghezzaFigli) / 2;
     for (const c of f.figli) {
       const u = unitaDi.get(c);
@@ -124,47 +117,12 @@ export function calcolaLayout(modello, radiceId) {
         posiziona(u, x, profondo + 1, gruppo);
         x += u.larghezza + GAP_FRATELLI;
       } else if (u) {
-        collegamenti.push({ tipo: 'sospeso', daFamiglia: f, aFamiglia: u });
+        ingressi.push({ da: f, a: u });
       } else {
         const yc = gen.get(c) * RIGA;
         posizioni.set(c, { x, y: yc });
         gruppoDi.set(c, gruppo);
         x += LARGHEZZA + GAP_FRATELLI;
-      }
-    }
-    // Collegamenti dalla coppia ai figli diretti.
-    for (const c of f.figli) {
-      const u = unitaDi.get(c);
-      const yc = gen.get(c) * RIGA;
-      if (!u) {
-        const pc = posizioni.get(c);
-        // Un figlio con un solo genitore noto si lega alla sua scheda,
-        // non alla coppia: il disegno non deve affermare un padre che non
-        // risulta dai dati.
-        const cp = modello.per.get(c);
-        let x1 = centroCoppia;
-        if (cp && ((cp.padre && !cp.madre) || (cp.madre && !cp.padre))) {
-          const solo = posizioni.get(cp.padre || cp.madre);
-          if (solo) x1 = solo.x + LARGHEZZA / 2;
-        }
-        const sotto = yc > yCoppia; // figlio sotto (charta) o sopra (albero che sale)
-        collegamenti.push({
-          tipo: 'figlio', root: gruppo, x1,
-          y1: sotto ? yCoppia + ALTEZZA : yCoppia,
-          x2: pc.x + LARGHEZZA / 2,
-          y2: sotto ? yc : yc + ALTEZZA,
-        });
-      } else if (u.sopra === f) {
-        const pu = posizioni.get(u.genitori[0]);
-        const pu2 = posizioni.get(u.genitori[u.genitori.length - 1]);
-        const centro = (pu.x + pu2.x + LARGHEZZA) / 2;
-        const sotto = yc > yCoppia;
-        collegamenti.push({
-          tipo: 'figlio', root: gruppo, x1: centroCoppia,
-          y1: sotto ? yCoppia + ALTEZZA : yCoppia,
-          x2: centro,
-          y2: sotto ? yc : yc + ALTEZZA,
-        });
       }
     }
   };
@@ -190,14 +148,10 @@ export function calcolaLayout(modello, radiceId) {
   const principale = radici.reduce((a, b) => (b.larghezza > a.larghezza ? b : a));
   const gruppoDellaFam = fam => (fam.genitori && fam.genitori.length ? gruppoDi.get(fam.genitori[0]) : undefined);
   const sospesoVerso = new Map();
-  for (const c of collegamenti) {
-    if (c.tipo === 'sospeso' && c.aFamiglia) sospesoVerso.set(c.daFamiglia, c.aFamiglia);
-  }
+  for (const ing of ingressi) sospesoVerso.set(ing.da, ing.a);
   const laterali = radici.filter(r => r !== principale);
   for (let giro = 0; giro < 3; giro++) {
     for (const r of laterali) {
-      const mie = [...posizioni.entries()].filter(([, p]) => gruppoDi.get(p.id ?? undefined) === r);
-      void mie;
       const ids = [...gruppoDi.entries()].filter(([, g]) => g === r).map(([id]) => id);
       if (!ids.length) continue;
       // ancora: la famiglia in cui il gruppo entra, o un coniuge disegnato altrove
@@ -246,27 +200,70 @@ export function calcolaLayout(modello, radiceId) {
       }
       if (sposta == null || Math.abs(sposta) < 30) continue;
       for (const id of ids) posizioni.get(id).x += sposta;
-      for (const c of collegamenti) {
-        if (c.root === r) { c.x1 += sposta; c.x2 += sposta; }
+    }
+  }
+
+  // Compattazione: nelle fasce poco dense (le generazioni giovani) restano
+  // vuoti enormi sopra le famiglie numerose. Ogni vuoto piu' largo di un
+  // respiro si riduce; le coppie non si separano mai.
+  const SOGLIA_VUOTO = 300;
+  const bande = new Map();
+  for (const id of posizioni.keys()) {
+    const y = posizioni.get(id).y;
+    if (!bande.has(y)) bande.set(y, []);
+    bande.get(y).push(id);
+  }
+  for (const [y, ids] of bande) {
+    const inUnita = new Set();
+    const unita = [];
+    for (const id of [...ids].sort((a, b) => posizioni.get(a).x - posizioni.get(b).x)) {
+      if (inUnita.has(id)) continue;
+      const coniuge = modello.per.get(id).coniuge;
+      const coppia = coniuge && posizioni.has(coniuge) && posizioni.get(coniuge).y === y && !inUnita.has(coniuge);
+      if (coppia) { unita.push([id, coniuge]); inUnita.add(id); inUnita.add(coniuge); }
+      else { unita.push([id]); inUnita.add(id); }
+    }
+    for (let i = 1; i < unita.length; i++) {
+      const finePrecedente = Math.max(...unita[i - 1].map(q => posizioni.get(q).x)) + LARGHEZZA;
+      const inizio = Math.min(...unita[i].map(q => posizioni.get(q).x));
+      const vuoto = inizio - finePrecedente;
+      if (vuoto > SOGLIA_VUOTO) {
+        for (const q of unita[i]) posizioni.get(q).x -= vuoto - SOGLIA_VUOTO;
       }
     }
   }
 
-  // Sospesi: collegamento dalla famiglia di origine alla famiglia della persona.
-  const pendenti = collegamenti.filter(c => c.tipo === 'sospeso' && c.daFamiglia);
-  for (const c of pendenti) {
-    const f = c.daFamiglia, u = c.aFamiglia;
-    const centro = f => {
-      const p1 = posizioni.get(f.genitori[0]);
-      const p2 = posizioni.get(f.genitori[f.genitori.length - 1]);
-      return { x: (p1.x + p2.x + LARGHEZZA) / 2, y: p1.y };
-    };
-    const da = centro(f), a = centro(u);
-    const sopra = a.y < da.y; // la famiglia del figlio sta piu' in alto: l'albero sale
-    Object.assign(c, {
-      x1: da.x, y1: sopra ? da.y : da.y + ALTEZZA,
-      x2: a.x, y2: sopra ? a.y + ALTEZZA : a.y,
-    });
+  // I fili si ricavano dalle posizioni finali: i coniugi in orizzontale,
+  // i genitori sotto i figli, la freccia entra nella scheda del figlio.
+  // Il centro di partenza e' la coppia dei genitori; se il figlio ha un solo
+  // genitore noto, parte da quella scheda: il disegno non afferma un padre
+  // che non risulta dai dati.
+  const collegamenti = [];
+  const coppieViste = new Set();
+  const centroDi = id => {
+    const p = posizioni.get(id);
+    const coniuge = modello.per.get(id).coniuge;
+    if (coniuge && posizioni.has(coniuge) && posizioni.get(coniuge).y === p.y) {
+      const q = posizioni.get(coniuge);
+      return (Math.min(p.x, q.x) + Math.max(p.x, q.x)) / 2 + LARGHEZZA / 2;
+    }
+    return p.x + LARGHEZZA / 2;
+  };
+  for (const [id, p] of posizioni) {
+    const persona = modello.per.get(id);
+    if (persona.coniuge && posizioni.has(persona.coniuge)) {
+      const chiave = [id, persona.coniuge].sort().join('+');
+      if (!coppieViste.has(chiave)) {
+        coppieViste.add(chiave);
+        const q = posizioni.get(persona.coniuge);
+        const [sx, dx] = p.x < q.x ? [p, q] : [q, p];
+        collegamenti.push({ tipo: 'coniuge', x1: sx.x + LARGHEZZA, y1: p.y + ALTEZZA / 2, x2: dx.x, y2: p.y + ALTEZZA / 2 });
+      }
+    }
+    const genitori = [persona.padre, persona.madre].filter(g => g && posizioni.has(g));
+    if (!genitori.length) continue;
+    const x1 = genitori.length === 2 ? (posizioni.get(genitori[0]).x + posizioni.get(genitori[1]).x) / 2 + LARGHEZZA / 2 : posizioni.get(genitori[0]).x + LARGHEZZA / 2;
+    collegamenti.push({ tipo: 'figlio', x1, y1: posizioni.get(genitori[0]).y, x2: centroDi(id), y2: p.y + ALTEZZA });
   }
 
   for (const { x, y } of posizioni.values()) {
