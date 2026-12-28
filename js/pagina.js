@@ -127,9 +127,12 @@ function disegna() {
   stato.memoLinea = new Map();
   tela.append(svg);
 
+  stato.carteDi = new Map();
   for (const [id, pos] of posizioni) {
     const p = stato.modello.per.get(id);
-    tela.append(schedaVisiva(p, pos));
+    const el = schedaVisiva(p, pos);
+    stato.carteDi.set(id, el);
+    tela.append(el);
   }
 }
 
@@ -273,6 +276,7 @@ function vai(id) {
 function stirpeDi(id) {
   if (stato.memoLinea && stato.memoLinea.has(id)) return stato.memoLinea.get(id);
   const ids = new Set([id]);
+  ids.add(id);
   let coda = [id];
   while (coda.length) {
     const p = stato.modello.per.get(coda.pop());
@@ -290,8 +294,9 @@ function stirpeDi(id) {
   (stato.collegamenti || []).forEach((c, i) => {
     if (c.tipo === 'figlio' && ids.has(c.figlio)) els.push(stato.elementiFilo[i]);
   });
-  if (stato.memoLinea) stato.memoLinea.set(id, els);
-  return els;
+  const stirpe = { els, ids };
+  if (stato.memoLinea) stato.memoLinea.set(id, stirpe);
+  return stirpe;
 }
 
 function collegaInterazioni() {
@@ -361,7 +366,9 @@ function collegaInterazioni() {
     if (!carta) return;
     mostraTooltip(carta.dataset.id, evento);
     for (const el of stato.bordi.get(carta.dataset.id) || []) el.classList.add('attiva');
-    for (const el of stirpeDi(carta.dataset.id)) el.classList.add('linea');
+    const stirpe = stirpeDi(carta.dataset.id);
+    for (const el of stirpe.els) el.classList.add('linea');
+    for (const q of stirpe.ids) stato.carteDi.get(q)?.classList.add('stirpe');
   });
   tela.addEventListener('pointermove', evento => {
     if (sel('#tooltip').classList.contains('visibile')) posizionaTooltip(evento);
@@ -370,6 +377,7 @@ function collegaInterazioni() {
     if (!evento.relatedTarget?.closest?.('.persona')) nascondiTooltip();
     document.querySelectorAll('.filo.attiva').forEach(e => e.classList.remove('attiva'));
     document.querySelectorAll('.filo.linea').forEach(e => e.classList.remove('linea'));
+    document.querySelectorAll('.persona.stirpe').forEach(e => e.classList.remove('stirpe'));
   });
 
   tela.addEventListener('click', evento => {
