@@ -110,14 +110,27 @@ export function calcolaLayout(modello, radiceId) {
       posizioni.set(g, { x: xCoppia + i * (LARGHEZZA + GAP_COPPIA), y: yCoppia });
       gruppoDi.set(g, gruppo);
     });
-    let x = x0 + (w - f.larghezzaFigli) / 2;
+    // Ordine dei figli nella fascia: il piu' carico di discendenti al
+    // centro, chi non ha figli ai bordi. La generazione resta densa in
+    // mezzo e si sfuma verso l'esterno.
+    const daPorre = [];
     for (const c of f.figli) {
       const u = unitaDi.get(c);
-      if (u && u.sopra === f) {
+      if (u && u.sopra === f) daPorre.push({ c, u, peso: u.larghezza });
+      else if (u) ingressi.push({ da: f, a: u });
+      else daPorre.push({ c, u: null, peso: LARGHEZZA });
+    }
+    const sequenza = [];
+    daPorre.sort((a, b) => b.peso - a.peso);
+    for (let i = 0; i < daPorre.length; i++) {
+      if (i % 2 === 0) sequenza.push(daPorre[i]);
+      else sequenza.unshift(daPorre[i]);
+    }
+    let x = x0 + (w - f.larghezzaFigli) / 2;
+    for (const { c, u } of sequenza) {
+      if (u) {
         posiziona(u, x, profondo + 1, gruppo);
         x += u.larghezza + GAP_FRATELLI;
-      } else if (u) {
-        ingressi.push({ da: f, a: u });
       } else {
         const yc = gen.get(c) * RIGA;
         posizioni.set(c, { x, y: yc });
