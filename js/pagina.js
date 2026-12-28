@@ -99,12 +99,6 @@ function disegna() {
     style: `left:${bounds.x0}px;top:${bounds.y0}px`,
   });
 
-  svg.append(creaSvg('defs', {},
-    creaSvg('marker', { id: 'punta', viewBox: '0 0 10 10', refX: 10, refY: 5, markerWidth: 10, markerHeight: 10, markerUnits: 'userSpaceOnUse', orient: 'auto' },
-      creaSvg('path', { d: 'M 0 0 L 10 5 L 0 10 z', classe: 'punta' })),
-    creaSvg('marker', { id: 'punta-sospeso', viewBox: '0 0 10 10', refX: 10, refY: 5, markerWidth: 10, markerHeight: 10, markerUnits: 'userSpaceOnUse', orient: 'auto' },
-      creaSvg('path', { d: 'M 0 0 L 10 5 L 0 10 z', classe: 'punta sospeso' }))));
-
   const filoDi = new Map();
   const aggiungi = (id, el) => {
     if (!id) return;
@@ -139,13 +133,11 @@ function filo(c) {
     return creaSvg('line', { x1: c.x1, y1: c.y1, x2: c.x2, y2: c.y2, classe: 'filo coniuge' });
   }
   const my = (c.y1 + c.y2) / 2;
-  const fine = c.y2 < c.y1 ? c.y2 + 3 : c.y2 - 3; // la punta sfiora il bordo della scheda
+  const fine = c.y2 < c.y1 ? c.y2 + 3 : c.y2 - 3;
   const classe = c.tipo === 'sospeso' ? 'filo sospeso' : 'filo';
-  const punta = c.tipo === 'sospeso' ? 'url(#punta-sospeso)' : 'url(#punta)';
   return creaSvg('path', {
     d: `M ${c.x1} ${c.y1} C ${c.x1} ${my}, ${c.x2} ${my}, ${c.x2} ${fine}`,
     classe,
-    'marker-end': punta,
   });
 }
 
