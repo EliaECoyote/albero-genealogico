@@ -1,100 +1,105 @@
-# Albero genealogico
+# Family tree
 
-Un albero della famiglia, in italiano, che si consulta nel browser.
-Il sito è statico: lo si può pubblicare su GitHub Pages senza server.
+A family tree that you read in the browser. The interface is in Italian,
+made for the family. The site is static: it runs on GitHub Pages with no
+server.
 
-## Come funziona
+## How it works
 
-La pagina si apre sulla vista famiglia: il mondo di una persona, con i
-suoi antenati sopra (fino ai trisnonni), i fratelli accanto, i figli e
-i nipoti sotto. Ogni scheda resta leggibile anche in un albero di
-centotrenta persone.
+The page shows the whole tree in one picture. It grows bottom-up, like a
+real tree: the founding couple sits at the base, each generation rises
+above, and the youngest are at the top. Families stay together: couples
+side by side, their children above them, grandchildren above those.
+Within each generation the largest families sit at the center and the
+childless relatives trim the edges, so the silhouette is a compact
+diamond.
 
-Per muoversi:
+To move around:
 
-- doppio clic su una persona (o il pulsante "Rendi centrale" nella
-  scheda): la vista si sposta su di lui con una dissolvenza;
-- frecce ↑ ↓ ← →: rispettivamente genitori, figli, fratelli;
-- rotella o pizzico: ingrandimento; trascinamento: spostamento;
-- la minimappa in basso a destra mostra tutto l'albero e la posizione
-  dello schermo; un clic porta dove si vuole;
-- "Vista completa" nell'intestazione mostra l'albero intero;
-- la casella "Cerca una persona" porta alla famiglia di chi si cerca.
+- drag to pan, mouse wheel or pinch to zoom, the ⤢ button fits the whole
+  tree on screen, + and − zoom by steps;
+- hover a person for a quick summary: dates and family notes appear next
+  to the cursor, and the lines to their parents and children light up;
+- click a person to open their full card in the side panel: dates, notes,
+  and clickable relatives (parents, spouse, siblings, children);
+- double-click a person, or press "⌖ Centra qui" in the card, to bring
+  them to the center of the screen;
+- the search box finds anyone by name and jumps to their card.
 
-Passando sopra una persona il suo riepilogo appare accanto e i fili che
-lo legano ai genitori e ai figli si accendono. Con un clic si apre la
-scheda completa: date, note di famiglia e legami cliccabili.
+## Privacy
 
-## Riservatezza
+The family data is never in the clear in this repository. The file
+`dati/albero.enc` holds the data encrypted with AES-256-GCM, with the key
+derived from the family passphrase (PBKDF2, 600k iterations). Anyone can
+open the site, but they see a password prompt and nothing else. The clear
+data stays on the computer of whoever maintains the tree, in the
+`privato/` folder, which git never publishes.
 
-I dati della famiglia non sono in chiaro nel repository.
-Il file `dati/albero.enc` contiene i dati cifrati (AES-256-GCM).
-Chi apre il sito deve digitare la parola d'ordine scelta dalla famiglia.
-I dati in chiaro restano sul computer di chi cura l'albero,
-nella cartella `privato/` che git non pubblica.
+Whoever ticks "Ricordami su questo dispositivo" stores the passphrase in
+that browser, so they only type it once.
 
-## Come aggiornare l'albero
+## How to update the tree
 
-1. Modifica `privato/famiglia.json` sul tuo computer.
-2. Controlla i dati:
+1. Edit `privato/famiglia.json` on your computer.
+2. Check the data:
 
    ```
    node strumenti/albero.mjs controlla
    ```
 
-3. Cifra i dati con la parola d'ordine della famiglia (almeno 12 caratteri):
+3. Encrypt the data with the family passphrase (at least 12 characters):
 
    ```
-   node strumenti/albero.mjs cifra --pass "PAROLA D'ORDINE"
+   node strumenti/albero.mjs cifra --pass "PASSPHRASE"
    ```
 
-   Meglio ancora, per non lasciare la parola nella cronologia del terminale:
+   Better, to keep the passphrase out of the shell history:
 
    ```
-   ALBERO_PASS="PAROLA D'ORDINE" node strumenti/albero.mjs cifra
+   ALBERO_PASS="PASSPHRASE" node strumenti/albero.mjs cifra
    ```
 
-4. Pubblica la modifica con un commit e un push.
-   Chi ha già sbloccato il sito una volta lo vede subito aggiornato.
+4. Commit and push. Anyone who unlocked the site before sees the update
+   right away.
 
-Per rivedere i dati in chiaro da un altro computer:
+To recover the clear data on another computer:
 
 ```
-node strumenti/albero.mjs decifra --pass "PAROLA" --out privato/famiglia.json
+node strumenti/albero.mjs decifra --pass "PASSPHRASE" --out privato/famiglia.json
 ```
 
-Serve Node.js versione 20 o successiva. Nessun pacchetto da installare.
+You need Node.js 20 or later. No packages to install.
 
-## Formato dei dati
+## Data format
 
-Ogni persona è un oggetto con queste chiavi:
+Each person is an object with these keys:
 
-| Chiave | Significato |
+| Key | Meaning |
 | --- | --- |
-| `id` | nome corto unico, per esempio `ruggero` |
-| `nome`, `cognome` | vuoti se non noti: la scheda lo dice |
-| `sesso` | `M` o `F` |
-| `padre`, `madre` | `id` dei genitori, se noti |
-| `coniuge` | `id` del coniuge |
-| `nascita.data` | `1950`, `1950-11` o `1950-11-14` |
-| `nascita.circa` | `true` se la data è approssimativa |
-| `morte.data`, `morte.luogo` | se noti; `morte.disperso: true` per i dispersi |
-| `deceduto` | `true` se non c'è la data ma la persona non c'è più |
-| `note` | elenco di frasi libere, mostrate in tooltip e scheda |
-| `da_verificare` | elenco di dubbi: la scheda prende il bordo tratteggiato |
+| `id` | unique short name, e.g. `ruggero` |
+| `nome`, `cognome` | first and last name, empty if unknown: the card says so |
+| `sesso` | `M` or `F` |
+| `padre`, `madre` | `id` of the parents, when known |
+| `coniuge` | `id` of the spouse |
+| `nascita.data` | `1950`, `1950-11` or `1950-11-14` |
+| `nascita.circa` | `true` if the date is approximate |
+| `morte.data`, `morte.luogo` | when known; `morte.disperso: true` for the missing |
+| `deceduto` | `true` when there is no date but the person is gone |
+| `note` | free-form sentences, shown in tooltip and card |
+| `da_verificare` | list of doubts: the card gets a dashed border |
 
-La chiave `radice` dice da chi si conta la parentela.
+The `radice` key says whose point of view the tree is drawn from.
 
-## Struttura del progetto
+## Project structure
 
 ```
-index.html            pagina
-stile.css             stile
-js/comune.js          crittografia e piccoli aiuti
-js/modello.js         dati, schede, parentela, ricerca
-js/layout.js          disposizione delle schede per generazioni
-js/pagina.js          blocco password, disegno, interazioni
-strumenti/albero.mjs  comandi di controllo e di cifratura
-privato/              dati in chiaro (non pubblicati)
-dati/albero.enc       dati cifrati (pubblicati)
+index.html            page
+stile.css             styles
+js/comune.js          crypto helpers and small utilities
+js/modello.js         data model, cards, kinship, search
+js/layout.js          tree placement, bottom-up
+js/pagina.js          password gate, drawing, interactions
+strumenti/albero.mjs  check and encrypt commands
+privato/              clear data (never published)
+dati/albero.enc       encrypted data (published)
 ```
